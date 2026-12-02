@@ -1,5 +1,7 @@
 """Google Gemini adapter. Vendor-specific details stay inside this module."""
 
+import math
+
 from google import genai
 from google.genai import types
 
@@ -84,7 +86,7 @@ class GeminiProvider:
         if not response.embeddings or not response.embeddings[0].values:
             raise ModelProviderError("Gemini returned an empty embedding.")
         vector = [float(value) for value in response.embeddings[0].values]
-        if not all(__import__("math").isfinite(value) for value in vector):
+        if not all(math.isfinite(value) for value in vector):
             raise ModelProviderError("Gemini returned an invalid embedding.")
         return vector
 
