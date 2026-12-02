@@ -1,0 +1,224 @@
+"""Tests for evidence-linked episodic memory and owner isolation."""
+
+import pytest
+
+from vanta.infrastructure.database import create_database
+from vanta.infrastructure.repositories import (
+    append_message,
+    get_or_create_conversation,
+)
+from vanta.memory.extraction import extract_memories
+from vanta.memory.models import (
+    EpisodicMemory,
+    MemoryActor,
+    MemoryConfidence,
+    MemoryKind,
+    MemoryStatus,
+)
+from vanta.memory.repository import (
+    load_open_commitments,
+    save_memory,
+    search_memories,
+    update_memory_status,
+)
+from vanta.models.base import GenerationResult
+
+
+@pytest.fixture
+async def database(tmp_path):
+    db = create_database(f"sqlite+aiosqlite:///{tmp_path / 'episodic.db'}")
+    await db.initialize()
+    yield db
+    await db.close()
+
+
+async def create_source_message(database, user_id: int, text: str) -> int:
+    async with database.sessions() as session:
+        conversation = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=user_id,
+            telegram_chat_id=user_id,
+            chat_type="private",
+        )
+        record = await append_message(
+            session,
+            authenticated_telegram_user_id=user_id,
+            conversation_id=conversation.id,
+            role="user",
+            content=text,
+        )
+        await session.commit()
+        return record.id
+
+
+@pytest.mark.asyncio
+async def test_memory_is_persisted_with_exact_evidence_and_retrieved(database):
+    source_id = await create_source_message(
+        database, 101, "Обещаю, что на выходных расскажу тебе эту историю."
+    )
+    memory = EpisodicMemory(
+        telegram_user_id=101,
+        source_message_id=source_id,
+        memory_kind=MemoryKind.PROMISE,
+        actor=MemoryActor.USER,
+        event_summary="Пользователь пообещал рассказать историю на выходных.",
+        evidence_text="Обещаю, что на выходных расскажу тебе эту историю.",
+        confidence=MemoryConfidence.HIGH,
+    )
+
+    async with database.sessions() as session:
+        saved = await save_memory(
+            session, memory, authenticated_telegram_user_id=101
+        )
+        await session.commit()
+        memory_id = saved.memory_id
+
+    async with database.sessions() as session:
+        found = await search_memories(
+            session,
+            authenticated_telegram_user_id=101,
+            terms=["историю"],
+        )
+        open_items = await load_open_commitments(
+            session, authenticated_telegram_user_id=101
+        )
+
+    assert len(found) == 1
+    assert found[0].memory_id == memory_id
+    assert found[0].evidence_text == memory.evidence_text
+    assert len(open_items) == 1
+    assert open_items[0].status == MemoryStatus.ACTIVE.value
+
+
+@pytest.mark.asyncio
+async def test_memory_source_message_must_belong_to_authenticated_user(database):
+    source_id = await create_source_message(database, 101, "Моё обещание.")
+
+    async with database.sessions() as session:
+        with pytest.raises(PermissionError):
+            await save_memory(
+                session,
+                EpisodicMemory(
+                    telegram_user_id=202,
+                    source_message_id=source_id,
+                    memory_kind=MemoryKind.PROMISE,
+                    actor=MemoryActor.USER,
+                    event_summary="Чужое обещание.",
+                    evidence_text="Моё обещание.",
+                ),
+                authenticated_telegram_user_id=202,
+            )
+
+
+@pytest.mark.asyncio
+async def test_user_cannot_search_or_change_another_users_memory(database):
+    source_id = await create_source_message(database, 101, "Я обещаю вернуться.")
+    async with database.sessions() as session:
+        saved = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=101,
+                source_message_id=source_id,
+                memory_kind=MemoryKind.PROMISE,
+                actor=MemoryActor.USER,
+                event_summary="Пользователь обещал вернуться.",
+                evidence_text="Я обещаю вернуться.",
+            ),
+            authenticated_telegram_user_id=101,
+        )
+        await session.commit()
+        memory_id = saved.memory_id
+
+    async with database.sessions() as session:
+        assert await search_memories(
+            session,
+            authenticated_telegram_user_id=202,
+            terms=["обещаю"],
+        ) == []
+        with pytest.raises(LookupError):
+            await update_memory_status(
+                session,
+                authenticated_telegram_user_id=202,
+                memory_id=memory_id,
+                status=MemoryStatus.FULFILLED,
+            )
+
+
+@pytest.mark.asyncio
+async def test_memory_status_changes_without_deleting_evidence(database):
+    source_id = await create_source_message(database, 101, "Я расскажу позже.")
+    async with database.sessions() as session:
+        saved = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=101,
+                source_message_id=source_id,
+                memory_kind=MemoryKind.PROMISE,
+                actor=MemoryActor.USER,
+                event_summary="Обещал рассказать позже.",
+                evidence_text="Я расскажу позже.",
+            ),
+            authenticated_telegram_user_id=101,
+        )
+        await session.commit()
+        memory_id = saved.memory_id
+
+    async with database.sessions() as session:
+        updated = await update_memory_status(
+            session,
+            authenticated_telegram_user_id=101,
+            memory_id=memory_id,
+            status=MemoryStatus.FULFILLED,
+        )
+        await session.commit()
+
+    assert updated.status == MemoryStatus.FULFILLED.value
+    assert updated.evidence_text == "Я расскажу позже."
+
+
+class FakeProvider:
+    def __init__(self, response: str) -> None:
+        self.response = response
+
+    async def generate(self, request):
+        return GenerationResult(
+            text=self.response,
+            provider="fake",
+            model="test",
+        )
+
+    async def close(self):
+        return None
+
+
+@pytest.mark.asyncio
+async def test_extractor_accepts_only_candidates_with_verbatim_evidence():
+    provider = FakeProvider(
+        '[{"memory_kind":"promise","actor":"user",'
+        '"event_summary":"Пользователь обещал рассказать историю.",'
+        '"evidence_text":"Я обещаю рассказать историю.",'
+        '"interpretation":null,"confidence":"high","due_at":null}]'
+    )
+    candidates = await extract_memories(
+        provider,
+        user_message="Я обещаю рассказать историю.",
+        assistant_message="Хорошо, буду ждать.",
+    )
+    assert len(candidates) == 1
+    assert candidates[0].memory_kind is MemoryKind.PROMISE
+
+
+@pytest.mark.asyncio
+async def test_extractor_discards_candidates_without_verbatim_evidence():
+    provider = FakeProvider(
+        '[{"memory_kind":"promise","actor":"user",'
+        '"event_summary":"Пользователь обещал приехать.",'
+        '"evidence_text":"Я обещаю приехать завтра.",'
+        '"interpretation":null,"confidence":"high","due_at":null}]'
+    )
+    candidates = await extract_memories(
+        provider,
+        user_message="Может быть, когда-нибудь приеду.",
+        assistant_message="Понятно.",
+    )
+    assert candidates == []
