@@ -45,6 +45,7 @@ async def main() -> None:
                 BotCommand(command="start", description="Начать знакомство"),
                 BotCommand(command="help", description="Список команд"),
                 BotCommand(command="growth", description="Общий дневник развития VANTA"),
+                BotCommand(command="relationship", description="История отношений с VANTA"),
                 BotCommand(command="memories", description="Мои сохранённые воспоминания"),
                 BotCommand(command="memory_forget", description="Удалить одно воспоминание по ID"),
                 BotCommand(command="forget_me", description="Удаление личного архива"),
