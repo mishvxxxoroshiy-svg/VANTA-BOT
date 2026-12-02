@@ -10,17 +10,22 @@ from aiogram.types import Message
 from vanta.bot.access import is_user_allowed
 from vanta.character.context import CharacterContext, ConversationTurn
 from vanta.character.core import CharacterCore
+from vanta.character.development import DevelopmentEngine
 from vanta.config import Settings
 from vanta.infrastructure.database import Database
 from vanta.infrastructure.repositories import (
     append_message,
     ensure_user,
     get_or_create_conversation,
+    character_contribution_enabled,
     load_character_state,
     load_recent_messages,
     load_relationship_profile,
     save_relationship_profile,
     search_user_messages,
+    set_character_contribution,
+    save_character_state,
+    append_character_development_event,
 )
 from vanta.memory.extraction import extract_memories
 from vanta.memory.models import EpisodicMemory, MemoryActor
@@ -66,13 +71,46 @@ def create_router(
             "Напиши /help, чтобы посмотреть их список."
         )
 
+    @router.message(Command("learn_on"))
+    async def handle_learn_on(message: Message) -> None:
+        if not allowed(message) or message.from_user is None:
+            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        async with database.sessions() as session:
+            await set_character_contribution(
+                session, telegram_user_id=message.from_user.id, enabled=True
+            )
+            await session.commit()
+        await message.answer(
+            "Ты разрешил использовать содержание наших будущих бесед для обобщённого "
+            "развития моей общей личности. Я не буду переносить в неё твои личные "
+            "истории, имена, контакты или дословные сообщения. Разрешение можно "
+            "отозвать командой /learn_off."
+        )
+
+    @router.message(Command("learn_off"))
+    async def handle_learn_off(message: Message) -> None:
+        if not allowed(message) or message.from_user is None:
+            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        async with database.sessions() as session:
+            await set_character_contribution(
+                session, telegram_user_id=message.from_user.id, enabled=False
+            )
+            await session.commit()
+        await message.answer(
+            "Хорошо. Новые беседы больше не будут использоваться для развития моей "
+            "общей личности. Уже сделанные обобщённые изменения остаются частью моей "
+            "истории; команда не удаляет их задним числом."
+        )
+
     @router.message(Command("help"))
     async def handle_help(message: Message) -> None:
         if not allowed(message):
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
             return
         await message.answer(
-            "Доступные команды:\n/start — начать знакомство\n/help — список команд"
+            "Доступные команды:\n/start — начать знакомство\n/help — список команд\n/learn_on — разрешить обобщённое обучение на будущих беседах\n/learn_off — отключить такое обучение"
         )
 
     @router.message()
@@ -406,5 +444,40 @@ def create_router(
                     await session.commit()
             except Exception:
                 logger.exception("Could not extract or persist episodic memories for user_id=%s", user.id)
+
+        # Reflect only after a successful model-generated exchange.
+        try:
+            async with database.sessions() as session:
+                may_contribute = await character_contribution_enabled(
+                    session, telegram_user_id=user.id
+                )
+            if may_contribute:
+                result = await DevelopmentEngine().reflect(
+                    provider,
+                    user_message=user_text,
+                    assistant_message=reply_text,
+                    state=global_character_state,
+                )
+                if result.changed:
+                    async with database.sessions() as session:
+                        saved_state = await save_character_state(
+                            session,
+                            result.state,
+                            expected_version=global_character_state.version,
+                        )
+                        summary = (
+                            result.proposal.interest
+                            or result.proposal.reflection
+                            or "VANTA изменила внутреннее состояние."
+                        )
+                        await append_character_development_event(
+                            session,
+                            decision=result.proposal.decision.value,
+                            summary=summary,
+                            state_version=saved_state.version,
+                        )
+                        await session.commit()
+        except Exception:
+            logger.exception("VANTA shared development cycle failed for user_id=%s", user.id)
 
     return router
