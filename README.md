@@ -77,7 +77,7 @@ The command processes messages in small pages, saves each successful vector imme
 ### Privacy and memory controls
 
 - /memories lists the latest memories saved for the current Telegram account.
-- /memory_forget UUID removes one memory and its vector/audit records.
+- /memory_forget UUID removes one memory and its vector/audit records; the original source message remains in the private chat archive.
 - /forget_me first explains the scope; /forget_me confirm deletes that user's private conversations, memories, relationships, search vectors, and consent setting.
 - Already generalized changes to VANTA's shared character state are not rolled back by private-data deletion. The bot states this before confirmation.
 
