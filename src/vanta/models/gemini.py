@@ -28,7 +28,10 @@ class GeminiProvider:
             raise ValueError("A Gemini API key is required.")
         self.model = model
         self.embedding_model = embedding_model
-        self._client = client or genai.Client(api_key=api_key)
+        self._client = client or genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=45_000),
+        )
         self._async_client = self._client.aio
 
     async def generate(self, request: GenerationRequest) -> GenerationResult:
@@ -56,6 +59,18 @@ class GeminiProvider:
         except Exception as exc:
             # Do not include provider request details or credentials in logs/errors.
             raise ModelProviderError("Gemini generation request failed.") from exc
+
+        candidates = getattr(response, "candidates", None)
+        if candidates:
+            finish_reason = getattr(candidates[0], "finish_reason", None)
+            if finish_reason is not None:
+                reason_name = getattr(
+                    finish_reason, "name", str(finish_reason).split(".")[-1]
+                )
+                if reason_name != "STOP":
+                    raise ModelProviderError(
+                        "Gemini generation did not finish normally."
+                    )
 
         text = (response.text or "").strip()
         if not text:
