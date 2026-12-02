@@ -40,6 +40,7 @@ async def test_initial_schema_contains_expected_tables(database):
         "episodic_memories",
         "memory_events",
         "memory_embeddings",
+        "message_embeddings",
         "character_state",
     }.issubset(names)
 
