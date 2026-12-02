@@ -17,8 +17,8 @@ from vanta.memory.models import (
 )
 from vanta.memory.repository import (
     load_memory_events,
-    load_unindexed_messages,
     load_open_commitments,
+    load_unindexed_messages,
     save_memory,
     save_memory_embedding,
     save_message_embedding,
