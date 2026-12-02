@@ -44,3 +44,17 @@ def test_backup_and_restore_preserve_a_verified_database(tmp_path):
 def test_backup_fails_for_missing_source_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         backup_sqlite_database(tmp_path / "missing.db", tmp_path / "backup.db")
+
+
+def test_backup_rejects_same_file_as_source_and_destination(tmp_path):
+    database = tmp_path / "vanta.db"
+    database.write_bytes(b"not an empty path")
+    with pytest.raises(ValueError):
+        backup_sqlite_database(database, database)
+
+
+def test_restore_rejects_same_file_as_backup_and_target(tmp_path):
+    backup = tmp_path / "backup.db"
+    backup.write_bytes(b"not an empty path")
+    with pytest.raises(ValueError):
+        restore_sqlite_database(backup, backup)
