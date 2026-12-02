@@ -20,24 +20,26 @@ async def main() -> None:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level.upper())
     database = create_database(settings.database_url)
-    bot = Bot(token=settings.telegram_bot_token.get_secret_value())
-    dispatcher = Dispatcher()
+    bot: Bot | None = None
     provider: LLMProvider | None = None
 
-    if settings.gemini_api_key is not None:
-        provider = create_model_provider(settings)
-    else:
-        logger.warning(
-            "GEMINI_API_KEY is not configured; VANTA will persist messages "
-            "but cannot generate model responses."
+    try:
+        bot = Bot(token=settings.telegram_bot_token.get_secret_value())
+        dispatcher = Dispatcher()
+
+        if settings.gemini_api_key is not None:
+            provider = create_model_provider(settings)
+        else:
+            logger.warning(
+                "GEMINI_API_KEY is not configured; VANTA will persist messages "
+                "but cannot generate model responses."
+            )
+
+        character_core = CharacterCore()
+        dispatcher.include_router(
+            create_router(settings, database, provider, character_core)
         )
 
-    character_core = CharacterCore()
-    dispatcher.include_router(
-        create_router(settings, database, provider, character_core)
-    )
-
-    try:
         await database.initialize()
         logger.info("VANTA database initialized")
         await bot.set_my_commands(
@@ -59,10 +61,15 @@ async def main() -> None:
         logger.info("Starting VANTA Telegram bot")
         await dispatcher.start_polling(bot, handle_as_tasks=False)
     finally:
-        if provider is not None:
-            await provider.close()
-        await bot.session.close()
-        await database.close()
+        try:
+            if provider is not None:
+                await provider.close()
+        finally:
+            try:
+                if bot is not None:
+                    await bot.session.close()
+            finally:
+                await database.close()
 
 
 if __name__ == "__main__":
