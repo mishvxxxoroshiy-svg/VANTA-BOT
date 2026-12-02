@@ -14,18 +14,18 @@ from vanta.character.development import DevelopmentEngine
 from vanta.config import Settings
 from vanta.infrastructure.database import Database
 from vanta.infrastructure.repositories import (
+    append_character_development_event,
     append_message,
+    character_contribution_enabled,
     ensure_user,
     get_or_create_conversation,
-    character_contribution_enabled,
     load_character_state,
     load_recent_messages,
     load_relationship_profile,
+    save_character_state,
     save_relationship_profile,
     search_user_messages,
     set_character_contribution,
-    save_character_state,
-    append_character_development_event,
 )
 from vanta.memory.extraction import extract_memories
 from vanta.memory.models import EpisodicMemory, MemoryActor
