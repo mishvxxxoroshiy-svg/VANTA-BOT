@@ -145,6 +145,8 @@ class DevelopmentEngine:
                 decision = DevelopmentDecision.NO_CHANGE
         elif decision is DevelopmentDecision.REFLECT and proposal.reflection:
             updates["recent_self_reflection"] = proposal.reflection
+        elif decision is DevelopmentDecision.REJECT:
+            pass
         else:
             decision = DevelopmentDecision.NO_CHANGE
 
