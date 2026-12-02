@@ -6,7 +6,7 @@ The system supports a persistent Telegram character whose identity remains coher
 
 Goals:
 - Keep character rules separate from Telegram transport and model-provider code.
-- Persist user-isolated memories and VANTA's evolving state.
+- Persist one shared evolving VANTA state alongside strictly user-isolated memories and relationships.
 - Make model providers replaceable.
 - Make background initiative bounded, observable, and opt-in where it contacts users.
 - Distinguish facts, hypotheses, and fictional character narrative.
@@ -33,6 +33,11 @@ Coordinates each turn: identify the user, load user-scoped context and global ch
 ### Character core
 Contains stable identity constraints plus versioned dynamic temperament, interests, priorities, and unfinished intentions. Stable identity and evolving state are stored separately.
 
+### Shared character development
+VANTA has one global character-state record, shared by every interface and visitor. It contains only character-owned state such as current focus, active/dormant interests, unfinished self-directed threads, and bounded self-reflection. A versioned repository loads a consistent snapshot for each turn and uses optimistic concurrency for future updates. This state is not a user profile and must never contain private quotations, personal facts, relationship notes, or identifying details from a visitor.
+
+Global development is not yet automatic: a future reflection pipeline must create reviewable proposals from eligible, privacy-safe generalized experience, distinguish observations from hypotheses, and change the shared state only through validated updates. Until explicit contribution controls exist, private conversations are not eligible for global learning. VANTA may decline, defer, or revise a proposed interest; user popularity or pressure is not a personality objective.
+
 ### Relationship engine
 Relationships are represented as a user-owned sequence of meaningful episodes, not a numeric trust, affection, or loyalty score. Each episode keeps the event description, any observed user response, VANTA's interpretation, and the confidence in that interpretation as separate fields. VANTA may revise an interpretation when new information appears, but the recorded observation remains intact. An apology is another event; it does not automatically resolve a conflict or erase its history. Every operation checks the Telegram user ownership key before reading or changing a profile. The deterministic domain engine is separate from persistence. An initial SQLAlchemy async SQLite layer creates user, conversation, message, user-memory, relationship-profile, relationship-episode, and global character-state tables. Relationship profiles and their episodes can be loaded and saved through owner-scoped repository functions. Telegram message handling now creates or loads the conversation using both the authenticated Telegram user ID and chat ID, loads bounded chronological history for text turns, and persists incoming messages. Ordinary text is supplied to Character Core; non-text attachments are recorded as attachment events with captions when available, but their file contents are not yet interpreted. After Telegram accepts the reply, that reply is persisted as an assistant message. Repository writes verify conversation ownership; history queries filter by both user and chat. This preserves per-user isolation even in group chats. If no Gemini key is configured, inbound text is still stored and the bot returns a setup notice rather than attempting generation. Telegram command handlers remain lightweight and are not included in the conversational transcript. The current bootstrap uses create_all; it does not migrate existing databases. Formal migrations, backup/restore, duplicate-update recovery, and production hardening remain required.
 
@@ -55,7 +60,7 @@ DARK ATLAS and other external systems are adapters behind explicit interfaces. N
 ## 4. Data ownership and privacy boundaries
 
 Keep separate ownership domains:
-- Global character state: VANTA's shared evolving state.
+- Global character state: VANTA's shared evolving state, loaded as a per-turn snapshot and versioned independently of user data.
 - User profile: facts and preferences belonging to one Telegram user.
 - Relationship state: VANTA's relationship with one user.
 - Episodic memory: events belonging to one user or explicitly shared system events.
@@ -80,7 +85,7 @@ The initial SQLite schema currently creates:
 - relationship_episodes: user-owned events with observations and revisable interpretations;
 - character_state: versioned global VANTA state.
 
-Interests, intentions, scheduled jobs, and audit events remain planned schema additions. The initial bootstrap uses SQLAlchemy create_all and does not alter existing tables; introduce formal migrations before deploying schema changes to an existing database.
+Global character state is stored in the existing `character_state` table. Shared learning proposals, interest histories, explicit contribution consent, intentions, scheduled jobs, and development audit events remain planned schema additions. The initial bootstrap uses SQLAlchemy create_all and does not alter existing tables; introduce formal migrations before deploying schema changes to an existing database.
 
 Never store bot tokens, model API keys, or other secrets in the database.
 
@@ -131,6 +136,7 @@ Never store bot tokens, model API keys, or other secrets in the database.
 5. Initial SQLite schema, async session factory, startup initialization, user-isolated relationship repository, and conversation/message repositories (implemented; schema migrations remain).
 6. Relationship episode models and deterministic relationship engine, loaded from SQLite and supplied as user-specific context during Telegram turns (initial integration implemented; automatic event extraction and controlled profile updates remain).
 7. Evidence-linked episodic memory models, conservative extraction, owner-scoped persistence, active commitment retrieval, cross-chat lexical archive search, lifecycle audit events, semantic retrieval over extracted memories, and owner-scoped semantic indexing/retrieval for the raw message archive (initial implementation); inspect/correct/forget workflows and automatic lifecycle resolution remain.
+8. Shared character-state persistence and per-turn snapshots (initial implementation); privacy-safe global learning proposals, contribution controls, review, and development audit remain future work.
 8. Bounded scheduler and opt-in proactive messaging.
 9. External integrations, beginning with explicitly authorized DARK ATLAS access.
 10. Deployment, monitoring, backups, and operational documentation.
