@@ -16,6 +16,7 @@ from vanta.memory.models import (
     MemoryStatus,
 )
 from vanta.memory.repository import (
+    load_memory_events,
     load_open_commitments,
     save_memory,
     search_memories,
@@ -169,11 +170,26 @@ async def test_memory_status_changes_without_deleting_evidence(database):
             authenticated_telegram_user_id=101,
             memory_id=memory_id,
             status=MemoryStatus.FULFILLED,
+            changed_by="user",
+            note="Пользователь подтвердил, что уже рассказал эту историю.",
+            evidence_text="Я расскажу позже.",
+            source_message_id=source_id,
+        )
+        events = await load_memory_events(
+            session,
+            authenticated_telegram_user_id=101,
+            memory_id=memory_id,
         )
         await session.commit()
 
     assert updated.status == MemoryStatus.FULFILLED.value
     assert updated.evidence_text == "Я расскажу позже."
+    assert [event.event_type for event in events] == ["created", "status_changed"]
+    assert events[0].new_status == MemoryStatus.ACTIVE.value
+    assert events[1].previous_status == MemoryStatus.ACTIVE.value
+    assert events[1].new_status == MemoryStatus.FULFILLED.value
+    assert events[1].actor == "user"
+    assert events[1].evidence_text == "Я расскажу позже."
 
 
 class FakeProvider:
