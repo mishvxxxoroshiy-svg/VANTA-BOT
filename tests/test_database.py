@@ -1,7 +1,7 @@
 """Tests for VANTA's initial SQLite persistence layer."""
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from vanta.infrastructure.database import (
@@ -26,9 +26,10 @@ async def database(tmp_path):
 @pytest.mark.asyncio
 async def test_initial_schema_contains_expected_tables(database):
     async with database.engine.connect() as connection:
-        names = await connection.run_sync(
-            lambda sync_connection: set(Base.metadata.tables)
+        result = await connection.execute(
+            text("SELECT name FROM sqlite_master WHERE type='table'")
         )
+        names = {row[0] for row in result}
 
     assert {
         "users",
