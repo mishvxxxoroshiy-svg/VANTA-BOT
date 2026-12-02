@@ -67,18 +67,16 @@ Deletion must remove or invalidate source memories and derived summaries. Regene
 
 ## 5. Initial data model
 
-The first schema is intentionally small and can evolve through migrations:
+The initial SQLite schema currently creates:
 - users: Telegram identity and account-level settings;
-- conversations: chat metadata and per-chat settings;
+- conversations: chat metadata, uniquely scoped by both Telegram chat and user;
 - messages: minimal history required for context;
 - user_memories: explicit facts and preferences;
-- episodic_memories: significant user-scoped events;
-- relationship_states: per-user relationship summary and metadata;
-- character_state: versioned global VANTA state;
-- interests: evolving interests with status and provenance;
-- intentions: bounded unfinished tasks;
-- scheduled_jobs: durable scheduler state and idempotency key;
-- audit_events: security-sensitive operations and memory changes.
+- relationship_profiles: one relationship summary per Telegram user;
+- relationship_episodes: user-owned events with observations and revisable interpretations;
+- character_state: versioned global VANTA state.
+
+Interests, intentions, scheduled jobs, and audit events remain planned schema additions. The initial bootstrap uses SQLAlchemy create_all and does not alter existing tables; introduce formal migrations before deploying schema changes to an existing database.
 
 Never store bot tokens, model API keys, or other secrets in the database.
 
