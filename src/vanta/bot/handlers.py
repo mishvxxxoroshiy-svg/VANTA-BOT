@@ -45,6 +45,10 @@ from vanta.memory.repository import (
 )
 from vanta.models.base import LLMProvider, ModelProviderError
 from vanta.relationships.engine import RelationshipEngine
+from vanta.relationships.extraction import (
+    extract_relationship_candidate,
+    may_contain_relationship_event,
+)
 
 logger = logging.getLogger(__name__)
 HISTORY_LIMIT = 12
@@ -560,6 +564,51 @@ def create_router(
                     await session.commit()
             except Exception:
                 logger.exception("Could not extract or persist episodic memories for user_id=%s", user.id)
+
+        # Relationship episodes are private to this user and require exact source evidence.
+        if (
+            provider is not None
+            and is_text_message
+            and model_generated
+            and may_contain_relationship_event(user_text, reply_text)
+        ):
+            try:
+                candidate = await extract_relationship_candidate(
+                    provider,
+                    user_message=user_text,
+                    assistant_message=reply_text,
+                )
+                if candidate is not None:
+                    source_message_id = (
+                        user_message_record.id
+                        if candidate.evidence_actor.value == "user"
+                        else assistant_message_record.id
+                    )
+                    async with database.sessions() as session:
+                        current_profile = await load_relationship_profile(session, user.id)
+                        if current_profile is None:
+                            current_profile = RelationshipEngine().create_profile(str(user.id))
+                        updated_profile = RelationshipEngine().record_episode(
+                            current_profile,
+                            telegram_user_id=str(user.id),
+                            signal=candidate.signal,
+                            event_description=candidate.event_description,
+                            observed_user_response=candidate.observed_user_response,
+                            evidence_text=candidate.evidence_text,
+                            evidence_actor=candidate.evidence_actor.value,
+                            source_message_id=source_message_id,
+                            vanta_interpretation=candidate.vanta_interpretation,
+                            interpretation_confidence=candidate.interpretation_confidence,
+                            unresolved=candidate.unresolved,
+                        )
+                        await save_relationship_profile(
+                            session,
+                            updated_profile,
+                            authenticated_telegram_user_id=user.id,
+                        )
+                        await session.commit()
+            except Exception:
+                logger.exception("Relationship event extraction failed for user_id=%s", user.id)
 
         # Reflect only after a successful model-generated exchange.
         try:
