@@ -300,3 +300,55 @@ async def test_repository_rejects_profile_not_owned_by_authenticated_user(databa
                 profile,
                 authenticated_telegram_user_id=202,
             )
+
+
+@pytest.mark.asyncio
+async def test_initialize_upgrades_legacy_sqlite_columns(tmp_path):
+    legacy_path = tmp_path / "legacy.db"
+    db = create_database(f"sqlite+aiosqlite:///{legacy_path}")
+    async with db.engine.begin() as connection:
+        await connection.exec_driver_sql(
+            "CREATE TABLE users (telegram_user_id BIGINT PRIMARY KEY, "
+            "username VARCHAR(64), first_name VARCHAR(128), "
+            "created_at DATETIME, updated_at DATETIME)"
+        )
+        await connection.exec_driver_sql(
+            "CREATE TABLE conversations (id INTEGER PRIMARY KEY, "
+            "telegram_user_id BIGINT NOT NULL, telegram_chat_id BIGINT NOT NULL, "
+            "chat_type VARCHAR(32), created_at DATETIME, updated_at DATETIME)"
+        )
+        await connection.exec_driver_sql(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL, "
+            "role VARCHAR(16) NOT NULL, content TEXT NOT NULL, created_at DATETIME)"
+        )
+        await connection.exec_driver_sql(
+            "CREATE TABLE relationship_profiles (telegram_user_id BIGINT PRIMARY KEY, "
+            "relationship_summary TEXT, communication_observations JSON, boundaries JSON, "
+            "created_at DATETIME, updated_at DATETIME)"
+        )
+        await connection.exec_driver_sql(
+            "CREATE TABLE relationship_episodes (episode_id VARCHAR(36) PRIMARY KEY, "
+            "telegram_user_id BIGINT NOT NULL, signal VARCHAR(32) NOT NULL, "
+            "event_description TEXT NOT NULL, observed_user_response TEXT, "
+            "vanta_interpretation TEXT, interpretation_confidence VARCHAR(16), "
+            "unresolved BOOLEAN NOT NULL, revision_note TEXT, occurred_at DATETIME, "
+            "created_at DATETIME)"
+        )
+
+    await db.initialize()
+    async with db.engine.connect() as connection:
+        message_columns = {
+            row[1] for row in (await connection.exec_driver_sql("PRAGMA table_info(messages)"))
+        }
+        relationship_columns = {
+            row[1]
+            for row in (
+                await connection.exec_driver_sql("PRAGMA table_info(relationship_episodes)")
+            )
+        }
+    await db.close()
+
+    assert "telegram_message_id" in message_columns
+    assert {"evidence_text", "evidence_actor", "source_message_id"}.issubset(
+        relationship_columns
+    )
