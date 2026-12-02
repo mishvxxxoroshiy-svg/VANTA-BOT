@@ -105,13 +105,51 @@ def create_router(
             "истории; команда не удаляет их задним числом."
         )
 
+    @router.message(Command("learn_status"))
+    async def handle_learn_status(message: Message) -> None:
+        if not allowed(message) or message.from_user is None:
+            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        async with database.sessions() as session:
+            enabled = await character_contribution_enabled(
+                session, telegram_user_id=message.from_user.id
+            )
+        if enabled:
+            await message.answer(
+                "Обобщённое участие в развитии моей общей личности включено. "
+                "Личные архивы остаются раздельными. Отключить можно командой /learn_off."
+            )
+        else:
+            await message.answer(
+                "Участие в развитии моей общей личности выключено. Это состояние по умолчанию. "
+                "Включить можно командой /learn_on."
+            )
+
+    @router.message(Command("growth"))
+    async def handle_growth(message: Message) -> None:
+        if not allowed(message):
+            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        async with database.sessions() as session:
+            state = await load_character_state(session)
+            events = await load_character_development_history(session, limit=8)
+        from vanta.character.growth import format_growth_report
+
+        await message.answer(format_growth_report(state, events))
+
     @router.message(Command("help"))
     async def handle_help(message: Message) -> None:
         if not allowed(message):
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
             return
         await message.answer(
-            "Доступные команды:\n/start — начать знакомство\n/help — список команд\n/learn_on — разрешить обобщённое обучение на будущих беседах\n/learn_off — отключить такое обучение"
+            "Доступные команды:\n"
+            "/start — начать знакомство\n"
+            "/help — список команд\n"
+            "/growth — мой общий дневник развития\n"
+            "/learn_status — состояние участия в общем развитии\n"
+            "/learn_on — разрешить обобщённое обучение на будущих беседах\n"
+            "/learn_off — отключить такое обучение"
         )
 
     @router.message()
