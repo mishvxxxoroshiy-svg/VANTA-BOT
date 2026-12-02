@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.infrastructure.database import (
@@ -92,12 +92,16 @@ async def search_memories(
     statement = select(EpisodicMemoryRecord).where(
         EpisodicMemoryRecord.telegram_user_id == authenticated_telegram_user_id,
     )
+    matching_terms = []
     for term in clean_terms:
         pattern = f"%{term}%"
-        statement = statement.where(
-            (EpisodicMemoryRecord.event_summary.ilike(pattern))
-            | (EpisodicMemoryRecord.evidence_text.ilike(pattern))
+        matching_terms.extend(
+            [
+                EpisodicMemoryRecord.event_summary.ilike(pattern),
+                EpisodicMemoryRecord.evidence_text.ilike(pattern),
+            ]
         )
+    statement = statement.where(or_(*matching_terms))
 
     records = await session.scalars(
         statement.order_by(EpisodicMemoryRecord.created_at.desc()).limit(limit)
