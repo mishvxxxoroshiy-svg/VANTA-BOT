@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    inspect,
 )
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -344,6 +345,33 @@ class CharacterDevelopmentEventRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+def _upgrade_sqlite_schema(connection) -> None:
+    """Apply small, idempotent column additions for databases created by earlier builds."""
+    inspector = inspect(connection)
+    tables = set(inspector.get_table_names())
+    migrations = {
+        "messages": {
+            "telegram_message_id": "BIGINT",
+        },
+        "relationship_episodes": {
+            "evidence_text": "TEXT",
+            "evidence_actor": "VARCHAR(16)",
+            "source_message_id": (
+                "INTEGER REFERENCES messages(id) ON DELETE SET NULL"
+            ),
+        },
+    }
+    for table_name, columns in migrations.items():
+        if table_name not in tables:
+            continue
+        existing = {column["name"] for column in inspector.get_columns(table_name)}
+        for column_name, definition in columns.items():
+            if column_name not in existing:
+                connection.exec_driver_sql(
+                    f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}"
+                )
+
+
 class Database:
     """Own the async engine and session factory for one application process."""
 
@@ -357,6 +385,8 @@ class Database:
         """Create the initial schema if it does not exist yet."""
         async with self.engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
+            if connection.dialect.name == "sqlite":
+                await connection.run_sync(_upgrade_sqlite_schema)
 
     async def close(self) -> None:
         await self.engine.dispose()
