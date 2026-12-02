@@ -19,6 +19,7 @@ from vanta.infrastructure.repositories import (
     character_contribution_enabled,
     ensure_user,
     get_or_create_conversation,
+    load_character_development_history,
     load_character_state,
     load_recent_messages,
     load_relationship_profile,
@@ -178,6 +179,7 @@ def create_router(
                 limit=12,
             )
             global_character_state = await load_character_state(session)
+            development_events = await load_character_development_history(session, limit=8)
             profile = await load_relationship_profile(session, user.id)
             if profile is None:
                 profile = RelationshipEngine().create_profile(str(user.id))
@@ -301,6 +303,9 @@ def create_router(
                     max_history_turns=HISTORY_LIMIT,
                 ),
                 state=global_character_state,
+                development_history=tuple(
+                    f"{event.decision}: {event.summary}" for event in development_events
+                ),
             )
             try:
                 result = await provider.generate(request)
