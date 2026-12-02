@@ -1,8 +1,8 @@
 from vanta.bot.access import is_private_chat, is_user_allowed
 
 
-def test_empty_allowlist_allows_any_user() -> None:
-    assert is_user_allowed(123, []) is True
+def test_empty_allowlist_denies_all_users_by_default() -> None:
+    assert is_user_allowed(123, []) is False
 
 
 def test_allowlist_requires_exact_user_id() -> None:
@@ -11,7 +11,6 @@ def test_allowlist_requires_exact_user_id() -> None:
 
 
 def test_private_chat_guard_rejects_group_and_channel_chats() -> None:
-
     assert is_private_chat("private") is True
     assert is_private_chat("group") is False
     assert is_private_chat("supergroup") is False
