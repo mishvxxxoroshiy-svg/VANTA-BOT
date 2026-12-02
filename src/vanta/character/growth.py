@@ -8,6 +8,14 @@ from vanta.character.state import CharacterState
 def format_growth_report(state: CharacterState, events: Sequence[object]) -> str:
     """Render only shared character state and VANTA-owned development events."""
     lines = ["Мой дневник развития", ""]
+    if state.current_mood != "не определено":
+        lines.append(f"Сейчас моё настроение: {state.current_mood}")
+    if state.energy != "не определено":
+        lines.append(f"Энергия: {state.energy}")
+    if state.social_openness != "не определено":
+        lines.append(f"Общительность: {state.social_openness}")
+    if state.current_mood != "не определено" or state.energy != "не определено" or state.social_openness != "не определено":
+        lines.append("")
 
     if state.active_interests:
         lines.append("Темы, которые мне сейчас интересны:")
@@ -41,6 +49,7 @@ def format_growth_report(state: CharacterState, events: Sequence[object]) -> str
                 "defer": "оставила вопрос открытым",
                 "reject": "отклонила идею",
                 "reflect": "зафиксировала размышление",
+                "update_state": "обновила внутреннее состояние",
             }.get(decision, "решение")
             suffix = f" · {date_label}" if date_label else ""
             if summary:
