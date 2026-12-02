@@ -56,7 +56,7 @@ async def main() -> None:
         )
         logger.info("Telegram command menu configured")
         logger.info("Starting VANTA Telegram bot")
-        await dispatcher.start_polling(bot)
+        await dispatcher.start_polling(bot, handle_as_tasks=False)
     finally:
         if provider is not None:
             await provider.close()
