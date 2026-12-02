@@ -1,0 +1,31 @@
+"""Orchestrate stable identity, evolving state, and per-turn context."""
+
+from vanta.character.context import CharacterContext, build_context
+from vanta.character.identity import VANTA_IDENTITY
+from vanta.character.state import CharacterState
+from vanta.models.base import GenerationRequest
+
+
+class CharacterCore:
+    """Build model requests without coupling character logic to a model vendor."""
+
+    def __init__(self, state: CharacterState | None = None) -> None:
+        self.state = state or CharacterState()
+
+    def build_request(self, context: CharacterContext) -> GenerationRequest:
+        """Create a generation request for one user turn."""
+        built = build_context(context)
+        system_instruction = (
+            VANTA_IDENTITY
+            + "\n\nТЕКУЩЕЕ ВНУТРЕННЕЕ СОСТОЯНИЕ ПЕРСОНАЖА"
+            + "\nЭто изменяемый контекст, а не неизменные черты личности. "
+            "Если значение не определено, не выдумывай его."
+            + "\n"
+            + self.state.snapshot()
+        )
+        return GenerationRequest(
+            prompt=built.prompt,
+            system_instruction=system_instruction,
+            temperature=0.85,
+            max_output_tokens=1200,
+        )
