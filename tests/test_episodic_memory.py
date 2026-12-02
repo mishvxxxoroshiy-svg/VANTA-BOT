@@ -2,9 +2,10 @@
 
 import pytest
 
-from vanta.infrastructure.database import MessageRecord, create_database
+from vanta.infrastructure.database import MessageRecord, UserRecord, create_database
 from vanta.infrastructure.repositories import (
     append_message,
+    delete_user_data,
     get_or_create_conversation,
 )
 from vanta.memory.extraction import extract_memories
@@ -16,6 +17,8 @@ from vanta.memory.models import (
     MemoryStatus,
 )
 from vanta.memory.repository import (
+    delete_user_memory,
+    list_user_memories,
     load_memory_events,
     load_open_commitments,
     load_unindexed_messages,
@@ -420,3 +423,99 @@ async def test_archive_embedding_rejects_message_owned_by_another_user(database)
                 provider="test",
                 model="test-embedding",
             )
+
+
+@pytest.mark.asyncio
+async def test_user_can_list_and_delete_only_their_own_memory(database):
+    first_source = await create_source_message(database, 101, "Я обещаю вернуться.")
+    second_source = await create_source_message(database, 202, "Я планирую поездку.")
+    async with database.sessions() as session:
+        first = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=101,
+                source_message_id=first_source,
+                memory_kind=MemoryKind.PROMISE,
+                actor=MemoryActor.USER,
+                event_summary="Обещание вернуться.",
+                evidence_text="Я обещаю вернуться.",
+            ),
+            authenticated_telegram_user_id=101,
+        )
+        second = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=202,
+                source_message_id=second_source,
+                memory_kind=MemoryKind.PLAN,
+                actor=MemoryActor.USER,
+                event_summary="План поездки.",
+                evidence_text="Я планирую поездку.",
+            ),
+            authenticated_telegram_user_id=202,
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        assert [item.memory_id for item in await list_user_memories(
+            session, authenticated_telegram_user_id=101
+        )] == [first.memory_id]
+        assert await delete_user_memory(
+            session,
+            authenticated_telegram_user_id=101,
+            memory_id=second.memory_id,
+        ) is False
+        assert await delete_user_memory(
+            session,
+            authenticated_telegram_user_id=101,
+            memory_id=first.memory_id,
+        ) is True
+        await session.commit()
+
+    async with database.sessions() as session:
+        assert await list_user_memories(
+            session, authenticated_telegram_user_id=101
+        ) == []
+        assert [item.memory_id for item in await list_user_memories(
+            session, authenticated_telegram_user_id=202
+        )] == [second.memory_id]
+
+
+@pytest.mark.asyncio
+async def test_full_private_data_deletion_cascades_to_archive_and_memories(database):
+    source_id = await create_source_message(database, 101, "Мой частный план.")
+    async with database.sessions() as session:
+        saved = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=101,
+                source_message_id=source_id,
+                memory_kind=MemoryKind.PLAN,
+                actor=MemoryActor.USER,
+                event_summary="Частный план.",
+                evidence_text="Мой частный план.",
+            ),
+            authenticated_telegram_user_id=101,
+        )
+        await save_memory_embedding(
+            session,
+            authenticated_telegram_user_id=101,
+            memory_id=saved.memory_id,
+            vector=[1.0, 0.0],
+            provider="test",
+            model="test-embedding",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        assert await delete_user_data(
+            session, authenticated_telegram_user_id=101
+        ) is True
+        await session.commit()
+
+    async with database.sessions() as session:
+        assert await session.get(UserRecord, 101) is None
+        assert await session.get(MessageRecord, source_id) is None
+        assert await list_user_memories(
+            session, authenticated_telegram_user_id=101
+        ) == []
