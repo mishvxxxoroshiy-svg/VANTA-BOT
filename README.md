@@ -8,7 +8,7 @@ VANTA is a fictional character experience powered by AI models and software. The
 
 Early implementation stage. Product vision and system architecture are documented. The repository includes Python package scaffolding, validated environment configuration, Telegram /start and /help handlers, a configurable user allowlist, a provider-neutral model contract, and the first Gemini adapter.
 
-The Gemini adapter is implemented but has not yet been verified with a live API key. AI conversation handling, VANTA's character core, persistent memory, and the scheduler are not implemented yet. Tests are present but have not yet been executed in this environment.
+The Gemini adapter is implemented but has not yet been verified with a live API key. The first Character Core layer is now implemented: stable identity instructions, a separate versioned dynamic state, and bounded per-turn context assembly. It is not yet connected to Telegram message handling or persistent storage. Relationship evolution, persistent memory, and the scheduler remain future stages. Tests are present but have not yet been executed in this environment.
 
 ## Technology
 
