@@ -42,6 +42,9 @@ class GeminiProvider:
             system_instruction=request.system_instruction,
             temperature=request.temperature,
             max_output_tokens=request.max_output_tokens,
+            thinking_config=types.ThinkingConfig(
+                thinking_level=types.ThinkingLevel.LOW,
+            ),
         )
 
         try:
