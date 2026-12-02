@@ -3,8 +3,14 @@
 import asyncio
 import logging
 
+from sqlalchemy import select
+
 from vanta.config import get_settings
-from vanta.infrastructure.database import create_database
+from vanta.infrastructure.database import (
+    ConversationRecord,
+    MessageRecord,
+    create_database,
+)
 from vanta.memory.repository import load_unindexed_messages, save_message_embedding
 from vanta.models.factory import create_model_provider
 
@@ -41,36 +47,19 @@ async def index_archive() -> int:
                 try:
                     vector = await embed(document, task_type="RETRIEVAL_DOCUMENT")
                     async with database.sessions() as session:
+                        owner_id = await session.scalar(
+                            select(ConversationRecord.telegram_user_id)
+                            .join(
+                                MessageRecord,
+                                MessageRecord.conversation_id == ConversationRecord.id,
+                            )
+                            .where(MessageRecord.id == message.id)
+                        )
+                        if owner_id is None:
+                            raise LookupError("Archive message has no conversation owner.")
                         await save_message_embedding(
                             session,
-                            authenticated_telegram_user_id=(
-                                await session.scalar(
-                                    __import__("sqlalchemy").select(
-                                        __import__(
-                                            "vanta.infrastructure.database",
-                                            fromlist=["ConversationRecord"],
-                                        ).ConversationRecord.telegram_user_id
-                                    ).join(
-                                        __import__(
-                                            "vanta.infrastructure.database",
-                                            fromlist=["MessageRecord"],
-                                        ).MessageRecord,
-                                        __import__(
-                                            "vanta.infrastructure.database",
-                                            fromlist=["MessageRecord"],
-                                        ).MessageRecord.conversation_id
-                                        == __import__(
-                                            "vanta.infrastructure.database",
-                                            fromlist=["ConversationRecord"],
-                                        ).ConversationRecord.id,
-                                    ).where(
-                                        __import__(
-                                            "vanta.infrastructure.database",
-                                            fromlist=["MessageRecord"],
-                                        ).MessageRecord.id == message.id
-                                    )
-                                )
-                            ),
+                            authenticated_telegram_user_id=owner_id,
                             message_id=message.id,
                             vector=vector,
                             provider=getattr(provider, "name", "unknown"),
