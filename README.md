@@ -78,6 +78,7 @@ The utility uses SQLite's online backup API, checks database integrity, writes t
 
 To restore a backup, stop the bot first and copy the file back into the persistent volume:
 
+    docker compose exec vanta mkdir -p /app/data/backups
     docker compose stop vanta
     mkdir -p backups
     docker cp ./backups/vanta-YYYYMMDDTHHMMSSZ.sqlite3 vanta-bot:/app/data/backups/restore.sqlite3
