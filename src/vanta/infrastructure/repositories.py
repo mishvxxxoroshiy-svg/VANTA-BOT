@@ -95,6 +95,18 @@ async def append_message(
     if conversation is None:
         raise PermissionError("Conversation does not belong to the authenticated user.")
 
+    if telegram_message_id is not None:
+        existing = await session.scalar(
+            select(MessageRecord).where(
+                MessageRecord.conversation_id == conversation_id,
+                MessageRecord.telegram_message_id == telegram_message_id,
+            )
+        )
+        if existing is not None:
+            if existing.role != role or existing.content != content:
+                raise ValueError("Telegram message ID already exists with different content.")
+            return existing
+
     record = MessageRecord(
         conversation_id=conversation_id,
         telegram_message_id=telegram_message_id,
