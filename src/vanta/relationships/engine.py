@@ -120,8 +120,14 @@ class RelationshipEngine:
 
         selected = profile.episodes[-max_episodes:] if max_episodes else []
         for episode in selected:
+            evidence = (
+                f"Основание ({episode.evidence_actor}): «{episode.evidence_text}». "
+                if episode.evidence_text
+                else ""
+            )
             lines.append(
                 f"Событие [{episode.signal.value}]: {episode.event_description}. "
+                f"{evidence}"
                 f"Реакция пользователя (если наблюдалась): "
                 f"{episode.observed_user_response or 'неизвестна'}. "
                 f"Интерпретация VANTA: "
