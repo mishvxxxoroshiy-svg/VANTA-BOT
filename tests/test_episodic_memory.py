@@ -489,7 +489,7 @@ async def test_user_can_list_and_delete_only_their_own_memory(database):
         assert await list_user_memories(
             session, authenticated_telegram_user_id=101
         ) == []
-
+        assert [item.memory_id for item in await list_user_memories(
             session, authenticated_telegram_user_id=202
         )] == [second.memory_id]
 
