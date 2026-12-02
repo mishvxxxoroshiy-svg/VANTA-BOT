@@ -44,7 +44,26 @@ Gemini is currently the only configured provider. The generation model is config
 
        python -m vanta.main
 
-The bot responds to /start and /help, handles ordinary text messages through Gemini when GEMINI_API_KEY is configured, records non-text Telegram attachments as events, and stores evidence-linked episodic memories extracted from successful text exchanges. Shared character development is disabled by default for every visitor; a visitor must explicitly use /learn_on to allow generalized reflection on future conversations, and can use /learn_off at any time. Archive and memory retrieval are scoped to the authenticated Telegram user. Extracted episodic memories and archived messages can be retrieved through semantic vector similarity as well as lexical matches; when embeddings are unavailable, lexical retrieval remains active.
+The bot responds to /start and /help, exposes /growth for the shared VANTA development diary and /learn_status for each visitor's consent state, handles ordinary text messages through Gemini when GEMINI_API_KEY is configured, records non-text Telegram attachments as events, and stores evidence-linked episodic memories extracted from successful text exchanges. Shared character development is disabled by default for every visitor; a visitor must explicitly use /learn_on to allow generalized reflection on future conversations, and can use /learn_off at any time. Archive and memory retrieval are scoped to the authenticated Telegram user. Extracted episodic memories and archived messages can be retrieved through semantic vector similarity as well as lexical matches; when embeddings are unavailable, lexical retrieval remains active.
+
+
+## Docker deployment
+
+1. Copy .env.example to .env and set TELEGRAM_BOT_TOKEN and GEMINI_API_KEY.
+2. For a private test bot, set ALLOWED_TELEGRAM_USER_IDS to your numeric Telegram user ID. If this value is empty, the current access policy allows any Telegram user who can reach the bot.
+3. Start the service:
+
+       docker compose up -d --build
+
+4. Inspect logs:
+
+       docker compose logs -f vanta
+
+5. Stop the service without deleting its database:
+
+       docker compose down
+
+The Compose deployment stores SQLite data in a named Docker volume. Running docker compose down -v deletes that volume and permanently deletes the bot database; do not use it unless you intend to erase the stored data. Keep .env outside version control.
 
 ## Semantic archive backfill
 
