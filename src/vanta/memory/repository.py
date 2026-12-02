@@ -1,5 +1,7 @@
 """Owner-scoped persistence, retrieval, and audit history for episodic memories."""
 
+import hashlib
+import math
 from datetime import UTC, datetime
 
 from sqlalchemy import or_, select
@@ -9,6 +11,7 @@ from vanta.infrastructure.database import (
     ConversationRecord,
     EpisodicMemoryRecord,
     MemoryEventRecord,
+    MemoryEmbeddingRecord,
     MessageRecord,
 )
 from vanta.memory.models import EpisodicMemory, MemoryStatus
@@ -151,6 +154,110 @@ async def search_memories(
         statement.order_by(EpisodicMemoryRecord.created_at.desc()).limit(limit)
     )
     return list(records.all())
+
+
+def _memory_embedding_text(memory: EpisodicMemoryRecord) -> str:
+    return (
+        f"Тип: {memory.memory_kind}. "
+        f"Событие: {memory.event_summary}. "
+        f"Дословное свидетельство: {memory.evidence_text}"
+    )
+
+
+async def save_memory_embedding(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    memory_id: str,
+    vector: list[float],
+    provider: str,
+    model: str,
+) -> MemoryEmbeddingRecord:
+    """Persist a validated vector only beside a memory owned by this user."""
+    memory = await session.scalar(
+        select(EpisodicMemoryRecord).where(
+            EpisodicMemoryRecord.memory_id == memory_id,
+            EpisodicMemoryRecord.telegram_user_id == authenticated_telegram_user_id,
+        )
+    )
+    if memory is None:
+        raise LookupError("Memory not found for this user.")
+    if not vector or not all(math.isfinite(float(value)) for value in vector):
+        raise ValueError("Embedding vector must contain finite numeric values.")
+
+    normalized = [float(value) for value in vector]
+    digest = hashlib.sha256(_memory_embedding_text(memory).encode("utf-8")).hexdigest()
+    record = await session.get(MemoryEmbeddingRecord, memory_id)
+    if record is None:
+        record = MemoryEmbeddingRecord(
+            memory_id=memory_id,
+            telegram_user_id=authenticated_telegram_user_id,
+        )
+        session.add(record)
+
+    record.provider = provider
+    record.model = model
+    record.dimensions = len(normalized)
+    record.content_hash = digest
+    record.vector = normalized
+    await session.flush()
+    return record
+
+
+async def search_memories_semantic(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    query_vector: list[float],
+    model: str,
+    limit: int = 8,
+    minimum_similarity: float = 0.35,
+) -> list[tuple[EpisodicMemoryRecord, float]]:
+    """Rank one user's indexed memories by cosine similarity."""
+    if limit < 1 or not query_vector:
+        return []
+    if not all(math.isfinite(float(value)) for value in query_vector):
+        raise ValueError("Query embedding must contain finite numeric values.")
+    query = [float(value) for value in query_vector]
+    query_norm = math.sqrt(sum(value * value for value in query))
+    if query_norm == 0:
+        return []
+
+    rows = await session.execute(
+        select(MemoryEmbeddingRecord, EpisodicMemoryRecord)
+        .join(
+            EpisodicMemoryRecord,
+            MemoryEmbeddingRecord.memory_id == EpisodicMemoryRecord.memory_id,
+        )
+        .where(
+            MemoryEmbeddingRecord.telegram_user_id == authenticated_telegram_user_id,
+            EpisodicMemoryRecord.telegram_user_id == authenticated_telegram_user_id,
+            MemoryEmbeddingRecord.model == model,
+            EpisodicMemoryRecord.status != MemoryStatus.SUPERSEDED.value,
+        )
+    )
+
+    ranked: list[tuple[EpisodicMemoryRecord, float]] = []
+    for embedding, memory in rows.all():
+        vector = embedding.vector
+        if embedding.dimensions != len(query) or len(vector) != len(query):
+            continue
+        digest = hashlib.sha256(_memory_embedding_text(memory).encode("utf-8")).hexdigest()
+        if digest != embedding.content_hash:
+            # A changed memory must be re-embedded before semantic recall.
+            continue
+        vector = [float(value) for value in vector]
+        norm = math.sqrt(sum(value * value for value in vector))
+        if norm == 0:
+            continue
+        similarity = sum(a * b for a, b in zip(query, vector, strict=True)) / (
+            query_norm * norm
+        )
+        if similarity >= minimum_similarity:
+            ranked.append((memory, similarity))
+
+    ranked.sort(key=lambda item: item[1], reverse=True)
+    return ranked[:limit]
 
 
 async def load_open_commitments(
