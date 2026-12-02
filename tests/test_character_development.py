@@ -14,6 +14,8 @@ from vanta.character.state import CharacterState
 from vanta.infrastructure.database import create_database
 from vanta.infrastructure.repositories import (
     append_character_development_event,
+    load_character_state,
+    save_character_state,
     character_contribution_enabled,
     load_character_development_history,
     set_character_contribution,
@@ -292,3 +294,41 @@ async def test_reflection_treats_messages_and_history_as_untrusted_json_data():
     payload = json.loads(payload_text)
     assert payload["user_message"] == marker
     assert payload["development_history"] == [marker]
+
+
+
+@pytest.mark.asyncio
+async def test_withdrawing_consent_does_not_revert_vantas_shared_identity(database):
+    evolved = CharacterState(
+        active_interests=["морская биология"],
+        dormant_interests=["история музыки"],
+        recent_self_reflection="не делать поспешных выводов",
+        current_mood="спокойная",
+    )
+    async with database.sessions() as session:
+        initial = await load_character_state(session)
+        await save_character_state(
+            session, evolved, expected_version=initial.version
+        )
+        await set_character_contribution(
+            session, telegram_user_id=1002, enabled=True
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        await set_character_contribution(
+            session, telegram_user_id=1002, enabled=False
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        consent = await character_contribution_enabled(
+            session, telegram_user_id=1002
+        )
+        persisted = await load_character_state(session)
+
+    assert consent is False
+    assert persisted.active_interests == ["морская биология"]
+    assert persisted.dormant_interests == ["история музыки"]
+    assert persisted.recent_self_reflection == "не делать поспешных выводов"
+    assert persisted.current_mood == "спокойная"
