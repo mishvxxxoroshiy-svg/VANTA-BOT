@@ -153,6 +153,57 @@ class RelationshipEpisodeRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+
+class EpisodicMemoryRecord(Base):
+    """A durable, evidence-linked event or commitment owned by one user."""
+
+    __tablename__ = "episodic_memories"
+    __table_args__ = (
+        Index(
+            "ix_episodic_memories_owner_kind_status",
+            "telegram_user_id",
+            "memory_kind",
+            "status",
+        ),
+        Index(
+            "ix_episodic_memories_owner_created",
+            "telegram_user_id",
+            "created_at",
+        ),
+    )
+
+    memory_id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    telegram_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_message_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
+    )
+    memory_kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    actor: Mapped[str] = mapped_column(String(16), nullable=False)
+    event_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_text: Mapped[str] = mapped_column(Text, nullable=False)
+    interpretation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence: Mapped[str] = mapped_column(String(16), default="unknown")
+    status: Mapped[str] = mapped_column(String(24), default="active", nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_recalled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    supersedes_memory_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("episodic_memories.memory_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
 class CharacterStateRecord(Base):
     __tablename__ = "character_state"
 
