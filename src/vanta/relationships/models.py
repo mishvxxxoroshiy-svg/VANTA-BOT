@@ -40,6 +40,9 @@ class RelationshipEpisode(BaseModel):
     signal: RelationshipSignal
     event_description: str = Field(min_length=1, max_length=2_000)
     observed_user_response: str | None = Field(default=None, max_length=2_000)
+    evidence_text: str | None = Field(default=None, max_length=2_000)
+    evidence_actor: str | None = Field(default=None, max_length=16)
+    source_message_id: int | None = None
     vanta_interpretation: str | None = Field(default=None, max_length=2_000)
     interpretation_confidence: InterpretationConfidence = InterpretationConfidence.UNKNOWN
     unresolved: bool = False
