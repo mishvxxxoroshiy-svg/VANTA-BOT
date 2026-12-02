@@ -347,9 +347,11 @@ async def test_initialize_upgrades_legacy_sqlite_columns(tmp_path):
         message_columns = {
             row[1] for row in (await connection.exec_driver_sql("PRAGMA table_info(messages)"))
         }
-        reply_links = await connection.exec_driver_sql(
-            "SELECT reply_to_message_id FROM messages WHERE id = 2"
-        )
+        reply_link = (
+            await connection.exec_driver_sql(
+                "SELECT reply_to_message_id FROM messages WHERE id = 2"
+            )
+        ).scalar_one()
         relationship_columns = {
             row[1]
             for row in (
@@ -360,7 +362,7 @@ async def test_initialize_upgrades_legacy_sqlite_columns(tmp_path):
 
     assert "telegram_message_id" in message_columns
     assert "reply_to_message_id" in message_columns
-    assert reply_links.scalar_one() == 1
+    assert reply_link == 1
     assert {"evidence_text", "evidence_actor", "source_message_id"}.issubset(
         relationship_columns
     )
