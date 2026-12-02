@@ -30,6 +30,8 @@ def backup_sqlite_database(source_path: Path, destination_path: Path) -> Path:
     """Create an atomic, consistent SQLite backup and verify its integrity."""
     source_path = source_path.expanduser().resolve()
     destination_path = destination_path.expanduser().resolve()
+    if source_path == destination_path:
+        raise ValueError("Backup destination must differ from the live database file.")
     if not source_path.is_file():
         raise FileNotFoundError(f"Database file not found: {source_path}")
     destination_path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,6 +59,8 @@ def restore_sqlite_database(backup_path: Path, target_path: Path) -> Path | None
     """Restore a verified backup, preserving a safety copy of any existing target."""
     backup_path = backup_path.expanduser().resolve()
     target_path = target_path.expanduser().resolve()
+    if backup_path == target_path:
+        raise ValueError("Restore source must differ from the live database file.")
     if not backup_path.is_file():
         raise FileNotFoundError(f"Backup file not found: {backup_path}")
     target_path.parent.mkdir(parents=True, exist_ok=True)
