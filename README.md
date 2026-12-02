@@ -28,6 +28,7 @@ Gemini is currently the only configured provider. The generation model is config
 
 - Product vision: docs/PRODUCT_VISION.md
 - System architecture: docs/ARCHITECTURE.md
+- Privacy and data handling: docs/PRIVACY.md
 
 ## Local setup
 
