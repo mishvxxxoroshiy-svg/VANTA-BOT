@@ -1,9 +1,11 @@
-"""Persistence helpers that keep relationship records scoped to one Telegram user."""
+"""User-scoped persistence repositories for conversations and relationships."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.infrastructure.database import (
+    ConversationRecord,
+    MessageRecord,
     RelationshipEpisodeRecord,
     RelationshipProfileRecord,
     UserRecord,
@@ -39,6 +41,97 @@ async def ensure_user(
         if first_name is not None:
             user.first_name = first_name
     return user
+
+
+async def get_or_create_conversation(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    telegram_chat_id: int,
+    chat_type: str,
+) -> ConversationRecord:
+    """Return a conversation scoped to both the authenticated user and Telegram chat."""
+    await ensure_user(session, authenticated_telegram_user_id)
+    record = await session.scalar(
+        select(ConversationRecord).where(
+            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+            ConversationRecord.telegram_chat_id == telegram_chat_id,
+        )
+    )
+    if record is None:
+        record = ConversationRecord(
+            telegram_user_id=authenticated_telegram_user_id,
+            telegram_chat_id=telegram_chat_id,
+            chat_type=chat_type,
+        )
+        session.add(record)
+        await session.flush()
+    else:
+        record.chat_type = chat_type
+    return record
+
+
+async def append_message(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    conversation_id: int,
+    role: str,
+    content: str,
+    telegram_message_id: int | None = None,
+) -> MessageRecord:
+    """Append a message only after verifying that its conversation belongs to the caller."""
+    if role not in {"user", "assistant"}:
+        raise ValueError("Message role must be 'user' or 'assistant'.")
+    if not content.strip():
+        raise ValueError("Message content must not be empty.")
+
+    conversation = await session.scalar(
+        select(ConversationRecord).where(
+            ConversationRecord.id == conversation_id,
+            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+        )
+    )
+    if conversation is None:
+        raise PermissionError("Conversation does not belong to the authenticated user.")
+
+    record = MessageRecord(
+        conversation_id=conversation_id,
+        telegram_message_id=telegram_message_id,
+        role=role,
+        content=content,
+    )
+    session.add(record)
+    await session.flush()
+    return record
+
+
+async def load_recent_messages(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    telegram_chat_id: int,
+    limit: int = 12,
+) -> list[MessageRecord]:
+    """Load chronological history for exactly one user in exactly one Telegram chat."""
+    if limit < 1:
+        return []
+    records = (
+        await session.scalars(
+            select(MessageRecord)
+            .join(
+                ConversationRecord,
+                MessageRecord.conversation_id == ConversationRecord.id,
+            )
+            .where(
+                ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+                ConversationRecord.telegram_chat_id == telegram_chat_id,
+            )
+            .order_by(MessageRecord.id.desc())
+            .limit(limit)
+        )
+    ).all()
+    return list(reversed(records))
 
 
 async def load_relationship_profile(
