@@ -1,0 +1,46 @@
+"""Tests for consistent SQLite backup and restore."""
+
+import sqlite3
+
+import pytest
+
+from vanta.infrastructure.backup import (
+    backup_sqlite_database,
+    restore_sqlite_database,
+    sqlite_path_from_url,
+)
+
+
+def test_sqlite_path_from_url_rejects_non_sqlite_and_memory_databases():
+    with pytest.raises(ValueError):
+        sqlite_path_from_url("postgresql+asyncpg://user:pass@localhost/vanta")
+    with pytest.raises(ValueError):
+        sqlite_path_from_url("sqlite+aiosqlite:///:memory:")
+
+
+def test_backup_and_restore_preserve_a_verified_database(tmp_path):
+    database = tmp_path / "vanta.db"
+    backup = tmp_path / "backups" / "vanta-backup.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE notes (value TEXT NOT NULL)")
+        connection.execute("INSERT INTO notes(value) VALUES ('before backup')")
+
+    saved = backup_sqlite_database(database, backup)
+    assert saved == backup.resolve()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute("INSERT INTO notes(value) VALUES ('after backup')")
+
+    safety_copy = restore_sqlite_database(saved, database)
+
+    with sqlite3.connect(database) as connection:
+        values = connection.execute("SELECT value FROM notes ORDER BY rowid").fetchall()
+
+    assert values == [("before backup",)]
+    assert safety_copy is not None
+    assert safety_copy.is_file()
+
+
+def test_backup_fails_for_missing_source_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        backup_sqlite_database(tmp_path / "missing.db", tmp_path / "backup.db")
