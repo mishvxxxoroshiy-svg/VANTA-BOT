@@ -239,3 +239,14 @@ def test_vanta_can_let_an_old_interest_go_dormant_without_erasing_it():
     assert result.state.active_interests == ["морская биология"]
     assert result.state.dormant_interests == ["история музыки", "астрономия"]
     assert result.proposal.decision is DevelopmentDecision.DORMANT_INTEREST
+
+
+
+def test_development_proposal_accepts_empty_rationale():
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.NO_CHANGE,
+        rationale="",
+        confidence=0.9,
+    )
+
+    assert proposal.rationale is None
