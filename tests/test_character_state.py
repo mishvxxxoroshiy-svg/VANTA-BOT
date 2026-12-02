@@ -6,7 +6,10 @@ from vanta.character.context import CharacterContext
 from vanta.character.core import CharacterCore
 from vanta.character.state import CharacterState
 from vanta.infrastructure.database import create_database
-from vanta.infrastructure.repositories import load_character_state, save_character_state
+from vanta.infrastructure.repositories import (
+    load_character_state,
+    save_character_state,
+)
 
 
 @pytest.fixture
@@ -21,6 +24,7 @@ async def database(tmp_path):
 async def test_shared_character_state_round_trips_and_is_not_user_scoped(database):
     async with database.sessions() as session:
         initial = await load_character_state(session)
+        assert initial.version == 0
         assert initial.active_interests == []
         saved = await save_character_state(
             session,
@@ -30,7 +34,7 @@ async def test_shared_character_state_round_trips_and_is_not_user_scoped(databas
                     "current_focus": "изучение океана",
                 }
             ),
-            expected_version=0,
+            expected_version=initial.version,
         )
         await session.commit()
 
@@ -50,7 +54,7 @@ async def test_shared_state_uses_optimistic_version_checks(database):
         saved = await save_character_state(
             session,
             first.model_copy(update={"recent_self_reflection": "Первая версия."}),
-            expected_version=0,
+            expected_version=first.version,
         )
         await session.commit()
 
