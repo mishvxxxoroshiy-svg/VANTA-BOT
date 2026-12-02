@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from vanta.infrastructure.database import (
     ConversationRecord,
     EpisodicMemoryRecord,
-    MemoryEventRecord,
     MemoryEmbeddingRecord,
+    MemoryEventRecord,
     MessageRecord,
 )
 from vanta.memory.models import EpisodicMemory, MemoryStatus
