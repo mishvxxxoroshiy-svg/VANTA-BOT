@@ -264,3 +264,67 @@ async def test_archive_search_spans_users_own_chats_but_never_another_user(datab
     assert all("Чужое" not in item.content for item in own_archive)
     assert len(other_archive) == 1
     assert "Чужое" in other_archive[0].content
+
+
+@pytest.mark.asyncio
+async def test_telegram_replay_detection_checks_persisted_reply(database):
+    from vanta.infrastructure.repositories import (
+        has_assistant_reply_after_message,
+        load_message_by_telegram_id,
+    )
+
+    async with database.sessions() as session:
+        conversation = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        incoming = await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=conversation.id,
+            role="user",
+            content="Повторное обновление.",
+            telegram_message_id=88,
+        )
+        await session.commit()
+        incoming_id = incoming.id
+
+    async with database.sessions() as session:
+        found = await load_message_by_telegram_id(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            telegram_message_id=88,
+        )
+        assert found is not None
+        assert found.id == incoming_id
+        assert await has_assistant_reply_after_message(
+            session,
+            authenticated_telegram_user_id=101,
+            message_id=incoming_id,
+        ) is False
+
+    async with database.sessions() as session:
+        await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=conversation.id,
+            role="assistant",
+            content="Ответ уже сохранён.",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        assert await has_assistant_reply_after_message(
+            session,
+            authenticated_telegram_user_id=101,
+            message_id=incoming_id,
+        ) is True
+        assert await load_message_by_telegram_id(
+            session,
+            authenticated_telegram_user_id=202,
+            telegram_chat_id=9001,
+            telegram_message_id=88,
+        ) is None
