@@ -37,6 +37,7 @@ async def test_initial_schema_contains_expected_tables(database):
         "user_memories",
         "relationship_profiles",
         "relationship_episodes",
+        "episodic_memories",
         "character_state",
     }.issubset(names)
 
