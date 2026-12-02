@@ -273,6 +273,25 @@ async def save_relationship_profile(
     record.boundaries = list(profile.boundaries)
 
     for episode in profile.episodes:
+        if episode.evidence_text is not None:
+            if episode.source_message_id is None or episode.evidence_actor not in {"user", "vanta"}:
+                raise ValueError("Relationship evidence requires a source message and actor.")
+            source = await session.scalar(
+                select(MessageRecord)
+                .join(
+                    ConversationRecord,
+                    MessageRecord.conversation_id == ConversationRecord.id,
+                )
+                .where(
+                    MessageRecord.id == episode.source_message_id,
+                    ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+                )
+            )
+            expected_role = "user" if episode.evidence_actor == "user" else "assistant"
+            if source is None or source.role != expected_role:
+                raise PermissionError("Relationship evidence source does not belong to this user.")
+            if episode.evidence_text not in source.content:
+                raise ValueError("Relationship evidence must be verbatim source-message text.")
         item = await session.get(RelationshipEpisodeRecord, episode.episode_id)
         if item is not None and item.telegram_user_id != telegram_user_id:
             raise PermissionError("Relationship episode belongs to another user.")
