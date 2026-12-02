@@ -42,7 +42,6 @@ def test_learning_status_is_explicit_for_both_states():
     assert "по умолчанию" in format_learning_status(False)
 
 
-
 def test_growth_report_displays_vanta_mood_without_numeric_scores():
     state = CharacterState(
         current_mood="любопытная",
