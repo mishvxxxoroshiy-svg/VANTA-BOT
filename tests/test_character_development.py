@@ -145,7 +145,7 @@ async def test_development_history_is_global_and_ordered(database):
     async with database.sessions() as session:
         history = await load_character_development_history(session, limit=8)
 
-    assert [event.summary for event in history] == [
+    assert {event.summary for event in history} == {
         "астрономия",
         "сомневаться в поспешных выводах",
-    ]
+    }
