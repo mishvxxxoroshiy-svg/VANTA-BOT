@@ -214,3 +214,13 @@ def test_development_proposal_rejects_numeric_mood_scales():
             current_mood="спокойствие 85/100",
             confidence=0.9,
         )
+
+
+
+def test_development_proposal_rejects_personal_story_and_quotation():
+    with pytest.raises(ValidationError):
+        DevelopmentProposal(
+            decision=DevelopmentDecision.REFLECT,
+            reflection="Моя подруга сказала: «я боюсь»",
+            confidence=0.9,
+        )
