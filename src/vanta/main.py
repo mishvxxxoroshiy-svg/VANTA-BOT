@@ -4,6 +4,7 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
+from aiogram.types import BotCommand
 
 from vanta.bot.handlers import create_router
 from vanta.character.core import CharacterCore
@@ -39,6 +40,20 @@ async def main() -> None:
     try:
         await database.initialize()
         logger.info("VANTA database initialized")
+        await bot.set_my_commands(
+            [
+                BotCommand(command="start", description="Начать знакомство"),
+                BotCommand(command="help", description="Список команд"),
+                BotCommand(command="growth", description="Общий дневник развития VANTA"),
+                BotCommand(command="memories", description="Мои сохранённые воспоминания"),
+                BotCommand(command="memory_forget", description="Удалить одно воспоминание по ID"),
+                BotCommand(command="forget_me", description="Удаление личного архива"),
+                BotCommand(command="learn_status", description="Состояние согласия на развитие"),
+                BotCommand(command="learn_on", description="Разрешить обобщённое развитие"),
+                BotCommand(command="learn_off", description="Отключить обобщённое развитие"),
+            ]
+        )
+        logger.info("Telegram command menu configured")
         logger.info("Starting VANTA Telegram bot")
         await dispatcher.start_polling(bot)
     finally:
