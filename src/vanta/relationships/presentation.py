@@ -1,5 +1,10 @@
 """User-facing, private view of one VANTA relationship history."""
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from vanta.relationships.models import RelationshipProfile
+
 _SIGNAL_LABELS = {
     "positive_moment": "тёплый момент",
     "conflict": "конфликт",
