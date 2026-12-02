@@ -1,14 +1,10 @@
 """Tests for evidence-linked episodic memory and owner isolation."""
 
 import pytest
-from sqlalchemy import func, select
 
 from vanta.infrastructure.database import (
     CharacterContributionRecord,
     CharacterDevelopmentEventRecord,
-    ConversationRecord,
-    EpisodicMemoryRecord,
-    MemoryEmbeddingRecord,
     MessageEmbeddingRecord,
     MessageRecord,
     RelationshipEpisodeRecord,
