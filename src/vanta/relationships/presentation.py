@@ -1,5 +1,7 @@
 """User-facing, private view of one VANTA relationship history."""
 
+from __future__ import annotations
+
 from vanta.relationships.models import RelationshipProfile
 
 
