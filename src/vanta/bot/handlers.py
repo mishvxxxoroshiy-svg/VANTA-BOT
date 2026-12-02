@@ -1,6 +1,7 @@
 """Telegram handlers connected to persistent, user-scoped conversations."""
 
 import logging
+import re
 
 from aiogram import Router
 from aiogram.filters import Command, CommandStart
@@ -18,6 +19,13 @@ from vanta.infrastructure.repositories import (
     load_recent_messages,
     load_relationship_profile,
     save_relationship_profile,
+)
+from vanta.memory.extraction import extract_memories
+from vanta.memory.models import EpisodicMemory
+from vanta.memory.repository import (
+    load_open_commitments,
+    save_memory,
+    search_memories,
 )
 from vanta.models.base import LLMProvider, ModelProviderError
 from vanta.relationships.engine import RelationshipEngine
@@ -101,6 +109,21 @@ def create_router(
                 telegram_chat_id=message.chat.id,
                 limit=HISTORY_LIMIT,
             )
+            search_terms = [
+                term for term in re.findall(r"[\\w-]{4,}", user_text.lower())
+                if not term.isdigit()
+            ][:6]
+            relevant_memories = await search_memories(
+                session,
+                authenticated_telegram_user_id=user.id,
+                terms=search_terms,
+                limit=6,
+            )
+            open_commitments = await load_open_commitments(
+                session,
+                authenticated_telegram_user_id=user.id,
+                limit=12,
+            )
             profile = await load_relationship_profile(session, user.id)
             if profile is None:
                 profile = RelationshipEngine().create_profile(str(user.id))
@@ -110,7 +133,7 @@ def create_router(
                     authenticated_telegram_user_id=user.id,
                 )
 
-            await append_message(
+            user_message_record = await append_message(
                 session,
                 authenticated_telegram_user_id=user.id,
                 conversation_id=conversation.id,
@@ -129,6 +152,19 @@ def create_router(
             telegram_user_id=str(user.id),
         )
 
+        memory_context = []
+        seen_memory_ids = set()
+        for memory in [*open_commitments, *relevant_memories]:
+            if memory.memory_id in seen_memory_ids:
+                continue
+            seen_memory_ids.add(memory.memory_id)
+            memory_context.append(
+                f"[{memory.memory_kind}; actor={memory.actor}; status={memory.status}; "
+                f"confidence={memory.confidence}] {memory.event_summary} "
+                f"Доказательство: «{memory.evidence_text}»"
+            )
+
+        model_generated = False
         if not is_text_message:
             reply_text = (
                 "Я получила вложение и сохранила факт его отправки и подпись. "
@@ -145,12 +181,14 @@ def create_router(
                     user_message=user_text,
                     recent_history=history,
                     relationship_summary=relationship_summary,
+                    user_facts=tuple(memory_context),
                     max_history_turns=HISTORY_LIMIT,
                 )
             )
             try:
                 result = await provider.generate(request)
                 reply_text = result.text
+                model_generated = True
             except ModelProviderError:
                 logger.exception("VANTA model provider failed for user_id=%s", user.id)
                 reply_text = (
@@ -175,7 +213,7 @@ def create_router(
                     telegram_chat_id=message.chat.id,
                     chat_type=message.chat.type,
                 )
-                await append_message(
+                assistant_message_record = await append_message(
                     session,
                     authenticated_telegram_user_id=user.id,
                     conversation_id=conversation.id,
@@ -186,5 +224,41 @@ def create_router(
                 await session.commit()
         except Exception:
             logger.exception("Could not persist VANTA reply for user_id=%s", user.id)
+            return
+
+        if provider is not None and is_text_message and model_generated:
+            try:
+                candidates = await extract_memories(
+                    provider,
+                    user_message=user_text,
+                    assistant_message=reply_text,
+                )
+                async with database.sessions() as session:
+                    for candidate in candidates:
+                        if candidate.evidence_text in user_text:
+                            source_message_id = user_message_record.id
+                        elif candidate.evidence_text in reply_text:
+                            source_message_id = assistant_message_record.id
+                        else:
+                            continue
+
+                        await save_memory(
+                            session,
+                            EpisodicMemory(
+                                telegram_user_id=user.id,
+                                source_message_id=source_message_id,
+                                memory_kind=candidate.memory_kind,
+                                actor=candidate.actor,
+                                event_summary=candidate.event_summary,
+                                evidence_text=candidate.evidence_text,
+                                interpretation=candidate.interpretation,
+                                confidence=candidate.confidence,
+                                due_at=candidate.due_at,
+                            ),
+                            authenticated_telegram_user_id=user.id,
+                        )
+                    await session.commit()
+            except Exception:
+                logger.exception("Could not extract or persist episodic memories for user_id=%s", user.id)
 
     return router
