@@ -7,7 +7,7 @@ from aiogram import Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
-from vanta.bot.access import is_user_allowed
+from vanta.bot.access import is_private_chat, is_user_allowed
 from vanta.character.context import CharacterContext, ConversationTurn
 from vanta.character.core import CharacterCore
 from vanta.character.development import DevelopmentEngine
@@ -72,6 +72,15 @@ def create_router(
             user.id, settings.allowed_telegram_user_ids
         )
 
+
+    async def require_private_chat(message: Message) -> bool:
+        if is_private_chat(message.chat.type):
+            return True
+        await message.answer(
+            "Эта команда содержит личные данные и доступна только в личном чате со мной."
+        )
+        return False
+
     @router.message(CommandStart())
     async def handle_start(message: Message) -> None:
         if not allowed(message):
@@ -81,7 +90,7 @@ def create_router(
             "Привет. Я VANTA. Пока я только начинаю знакомиться с этим миром.\n\n"
             "Я сохраняю историю наших сообщений и отдельные значимые воспоминания, "
             "чтобы не терять контекст. Личный архив доступен только в рамках твоего "
-            "Telegram-аккаунта. Посмотреть его можно через /memories и /relationship; "
+            "Telegram-аккаунта и доступен через личный чат. Посмотреть его можно там через /memories и /relationship; "
             "запросить полное удаление — через /forget_me.\n\n"
             "Наши личные разговоры не участвуют в развитии моей общей личности, "
             "пока ты сам не включишь это командой /learn_on. Состояние согласия "
@@ -93,6 +102,8 @@ def create_router(
     async def handle_learn_on(message: Message) -> None:
         if not allowed(message) or message.from_user is None:
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        if not await require_private_chat(message):
             return
         async with database.sessions() as session:
             await set_character_contribution(
@@ -113,6 +124,8 @@ def create_router(
         if not allowed(message) or message.from_user is None:
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
             return
+        if not await require_private_chat(message):
+            return
         async with database.sessions() as session:
             await set_character_contribution(
                 session, telegram_user_id=message.from_user.id, enabled=False
@@ -128,6 +141,8 @@ def create_router(
     async def handle_learn_status(message: Message) -> None:
         if not allowed(message) or message.from_user is None:
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        if not await require_private_chat(message):
             return
         async with database.sessions() as session:
             enabled = await character_contribution_enabled(
@@ -150,6 +165,8 @@ def create_router(
         if not allowed(message) or message.from_user is None:
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
             return
+        if not await require_private_chat(message):
+            return
         async with database.sessions() as session:
             profile = await load_relationship_profile(session, message.from_user.id)
         await message.answer(format_relationship_report(profile))
@@ -158,6 +175,8 @@ def create_router(
     async def handle_memories(message: Message) -> None:
         if not allowed(message) or message.from_user is None:
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        if not await require_private_chat(message):
             return
         async with database.sessions() as session:
             memories = await list_user_memories(
@@ -181,6 +200,8 @@ def create_router(
     async def handle_memory_forget(message: Message) -> None:
         if not allowed(message) or message.from_user is None:
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        if not await require_private_chat(message):
             return
         parts = (message.text or "").split(maxsplit=1)
         if len(parts) != 2 or len(parts[1].strip()) != 36:
@@ -206,6 +227,8 @@ def create_router(
     async def handle_forget_me(message: Message) -> None:
         if not allowed(message) or message.from_user is None:
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        if not await require_private_chat(message):
             return
         parts = (message.text or "").split(maxsplit=1)
         if len(parts) != 2 or parts[1].strip().lower() != "confirm":
@@ -239,13 +262,13 @@ def create_router(
             "/start — начать знакомство\n"
             "/help — список команд\n"
             "/growth — мой общий дневник развития\n"
-            "/relationship — история наших отношений\n"
-            "/memories — твои сохранённые воспоминания\n"
-            "/memory_forget UUID — удалить одно воспоминание\n"
-            "/forget_me — запросить удаление личного архива\n"
-            "/learn_status — состояние участия в общем развитии\n"
-            "/learn_on — разрешить обобщённое обучение на будущих беседах\n"
-            "/learn_off — отключить такое обучение"
+            "/relationship — история наших отношений (личный чат)\n"
+            "/memories — твои сохранённые воспоминания (личный чат)\n"
+            "/memory_forget UUID — удалить одно воспоминание (личный чат)\n"
+            "/forget_me — запросить удаление личного архива (личный чат)\n"
+            "/learn_status — состояние участия в общем развитии (личный чат)\n"
+            "/learn_on — разрешить обобщённое обучение на будущих беседах (личный чат)\n"
+            "/learn_off — отключить такое обучение (личный чат)"
         )
 
     @router.message()
@@ -266,7 +289,12 @@ def create_router(
                 attachment_label += f"\nПодпись: {message.caption.strip()}"
             user_text = attachment_label
 
-        embed_method = getattr(provider, "embed", None) if provider is not None else None
+        private_chat = is_private_chat(message.chat.type)
+        embed_method = (
+            getattr(provider, "embed", None)
+            if provider is not None and private_chat
+            else None
+        )
 
         # Persist every supported incoming Telegram message before model generation.
         # History is read before the current turn is appended, so it cannot appear twice.
@@ -309,35 +337,44 @@ def create_router(
                 term for term in re.findall(r"[\w-]{4,}", user_text.lower())
                 if not term.isdigit()
             ][:6]
-            relevant_memories = await search_memories(
-                session,
-                authenticated_telegram_user_id=user.id,
-                terms=search_terms,
-                limit=6,
-            )
+            relevant_memories = []
             semantic_memories = []
             semantic_archive_messages = []
-            archived_messages = await search_user_messages(
-                session,
-                authenticated_telegram_user_id=user.id,
-                terms=search_terms,
-                limit=6,
-            )
-            open_commitments = await load_open_commitments(
-                session,
-                authenticated_telegram_user_id=user.id,
-                limit=12,
-            )
+            archived_messages = []
+            open_commitments = []
+            if private_chat:
+                relevant_memories = await search_memories(
+                    session,
+                    authenticated_telegram_user_id=user.id,
+                    terms=search_terms,
+                    limit=6,
+                )
+                archived_messages = await search_user_messages(
+                    session,
+                    authenticated_telegram_user_id=user.id,
+                    terms=search_terms,
+                    limit=6,
+                )
+                open_commitments = await load_open_commitments(
+                    session,
+                    authenticated_telegram_user_id=user.id,
+                    limit=12,
+                )
             global_character_state = await load_character_state(session)
             development_events = await load_character_development_history(session, limit=8)
-            profile = await load_relationship_profile(session, user.id)
+            profile = (
+                await load_relationship_profile(session, user.id)
+                if private_chat
+                else None
+            )
             if profile is None:
                 profile = RelationshipEngine().create_profile(str(user.id))
-                await save_relationship_profile(
-                    session,
-                    profile,
-                    authenticated_telegram_user_id=user.id,
-                )
+                if private_chat:
+                    await save_relationship_profile(
+                        session,
+                        profile,
+                        authenticated_telegram_user_id=user.id,
+                    )
 
             user_message_record = await append_message(
                 session,
@@ -517,7 +554,7 @@ def create_router(
             except Exception:
                 logger.exception("Could not index VANTA reply for user_id=%s", user.id)
 
-        if provider is not None and is_text_message and model_generated:
+        if private_chat and provider is not None and is_text_message and model_generated:
             try:
                 candidates = await extract_memories(
                     provider,
@@ -605,6 +642,7 @@ def create_router(
             provider is not None
             and is_text_message
             and model_generated
+            and private_chat
             and may_contain_relationship_event(user_text, reply_text)
         ):
             try:
@@ -651,7 +689,7 @@ def create_router(
                 may_contribute = await character_contribution_enabled(
                     session, telegram_user_id=user.id
                 )
-            if may_contribute and provider is not None and model_generated and is_text_message:
+            if may_contribute and private_chat and provider is not None and model_generated and is_text_message:
                 result = await DevelopmentEngine().reflect(
                     provider,
                     user_message=user_text,
