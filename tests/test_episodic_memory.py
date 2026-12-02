@@ -405,3 +405,18 @@ async def test_archive_backfill_lists_only_unindexed_text_messages(database):
         pending = await load_unindexed_messages(session, limit=10)
 
     assert [message.id for message in pending] == [second_id]
+
+
+@pytest.mark.asyncio
+async def test_archive_embedding_rejects_message_owned_by_another_user(database):
+    source_id = await create_source_message(database, 101, "Личное сообщение пользователя.")
+    async with database.sessions() as session:
+        with pytest.raises(PermissionError):
+            await save_message_embedding(
+                session,
+                authenticated_telegram_user_id=202,
+                message_id=source_id,
+                vector=[1.0, 0.0],
+                provider="test",
+                model="test-embedding",
+            )
