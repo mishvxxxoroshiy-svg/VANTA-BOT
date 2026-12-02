@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.character.state import CharacterState
 from vanta.infrastructure.database import (
+    CharacterContributionRecord,
+    CharacterDevelopmentEventRecord,
     CharacterStateRecord,
     ConversationRecord,
     MessageRecord,
@@ -333,3 +335,54 @@ async def save_character_state(
 
     await session.flush()
     return saved_state
+
+
+
+async def set_character_contribution(
+    session: AsyncSession,
+    *,
+    telegram_user_id: int,
+    enabled: bool,
+) -> None:
+    """Set explicit opt-in for generalized contribution to VANTA's shared growth."""
+    await ensure_user(session, telegram_user_id)
+    record = await session.get(CharacterContributionRecord, telegram_user_id)
+    if record is None:
+        record = CharacterContributionRecord(
+            telegram_user_id=telegram_user_id,
+            enabled=enabled,
+        )
+        session.add(record)
+    else:
+        record.enabled = enabled
+    await session.flush()
+
+
+async def character_contribution_enabled(
+    session: AsyncSession,
+    *,
+    telegram_user_id: int,
+) -> bool:
+    """Return whether this user explicitly opted into shared character development."""
+    record = await session.get(CharacterContributionRecord, telegram_user_id)
+    return bool(record and record.enabled)
+
+
+async def append_character_development_event(
+    session: AsyncSession,
+    *,
+    decision: str,
+    summary: str,
+    state_version: int,
+) -> CharacterDevelopmentEventRecord:
+    """Append a sanitized VANTA-owned development decision to the global audit log."""
+    if not summary.strip():
+        raise ValueError("Development event summary must not be empty.")
+    record = CharacterDevelopmentEventRecord(
+        decision=decision,
+        summary=summary[:500],
+        state_version=state_version,
+    )
+    session.add(record)
+    await session.flush()
+    return record
