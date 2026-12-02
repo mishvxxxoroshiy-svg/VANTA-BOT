@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     llm_provider: str = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
+    gemini_embedding_model: str = "gemini-embedding-001"
     database_url: str = "sqlite+aiosqlite:///./data/vanta.db"
     allowed_telegram_user_ids_raw: str = Field(
         default="",
