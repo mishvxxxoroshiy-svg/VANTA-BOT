@@ -12,6 +12,7 @@ from vanta.infrastructure.database import (
     EpisodicMemoryRecord,
     MemoryEmbeddingRecord,
     MemoryEventRecord,
+    MessageEmbeddingRecord,
     MessageRecord,
 )
 from vanta.memory.models import EpisodicMemory, MemoryStatus
@@ -37,6 +38,125 @@ async def _verify_source_message(
     if source is None:
         raise PermissionError("Memory source message does not belong to this user.")
     return source
+
+
+def _message_embedding_text(message: MessageRecord) -> str:
+    return f"Роль: {message.role}. Сообщение: {message.content}"
+
+
+async def save_message_embedding(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    message_id: int,
+    vector: list[float],
+    provider: str,
+    model: str,
+) -> MessageEmbeddingRecord:
+    """Persist an embedding only for a message owned by the authenticated user."""
+    message = await _verify_source_message(
+        session,
+        source_message_id=message_id,
+        authenticated_telegram_user_id=authenticated_telegram_user_id,
+    )
+    if not vector or not all(math.isfinite(float(value)) for value in vector):
+        raise ValueError("Embedding vector must contain finite numeric values.")
+
+    normalized = [float(value) for value in vector]
+    digest = hashlib.sha256(_message_embedding_text(message).encode("utf-8")).hexdigest()
+    record = await session.get(MessageEmbeddingRecord, message_id)
+    if record is None:
+        record = MessageEmbeddingRecord(
+            message_id=message_id,
+            telegram_user_id=authenticated_telegram_user_id,
+        )
+        session.add(record)
+
+    record.provider = provider
+    record.model = model
+    record.dimensions = len(normalized)
+    record.content_hash = digest
+    record.vector = normalized
+    await session.flush()
+    return record
+
+
+async def search_messages_semantic(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    query_vector: list[float],
+    model: str,
+    limit: int = 8,
+    minimum_similarity: float = 0.4,
+) -> list[tuple[MessageRecord, float]]:
+    """Rank archived messages by cosine similarity without crossing user boundaries."""
+    if limit < 1 or not query_vector:
+        return []
+    if not all(math.isfinite(float(value)) for value in query_vector):
+        raise ValueError("Query embedding must contain finite numeric values.")
+    query = [float(value) for value in query_vector]
+    query_norm = math.sqrt(sum(value * value for value in query))
+    if query_norm == 0:
+        return []
+
+    rows = await session.execute(
+        select(MessageEmbeddingRecord, MessageRecord)
+        .join(MessageRecord, MessageEmbeddingRecord.message_id == MessageRecord.id)
+        .join(ConversationRecord, MessageRecord.conversation_id == ConversationRecord.id)
+        .where(
+            MessageEmbeddingRecord.telegram_user_id == authenticated_telegram_user_id,
+            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+            MessageEmbeddingRecord.model == model,
+        )
+    )
+
+    ranked: list[tuple[MessageRecord, float]] = []
+    for embedding, message in rows.all():
+        vector = embedding.vector
+        if embedding.dimensions != len(query) or len(vector) != len(query):
+            continue
+        digest = hashlib.sha256(_message_embedding_text(message).encode("utf-8")).hexdigest()
+        if digest != embedding.content_hash:
+            continue
+        vector = [float(value) for value in vector]
+        norm = math.sqrt(sum(value * value for value in vector))
+        if norm == 0:
+            continue
+        similarity = sum(a * b for a, b in zip(query, vector, strict=True)) / (
+            query_norm * norm
+        )
+        if similarity >= minimum_similarity:
+            ranked.append((message, similarity))
+
+    ranked.sort(key=lambda item: item[1], reverse=True)
+    return ranked[:limit]
+
+
+async def load_unindexed_messages(
+    session: AsyncSession,
+    *,
+    after_message_id: int = 0,
+    limit: int = 25,
+) -> list[MessageRecord]:
+    """Return a bounded page of archive messages that do not yet have vectors."""
+    if limit < 1:
+        return []
+    records = await session.scalars(
+        select(MessageRecord)
+        .outerjoin(
+            MessageEmbeddingRecord,
+            MessageEmbeddingRecord.message_id == MessageRecord.id,
+        )
+        .where(
+            MessageRecord.id > after_message_id,
+            MessageEmbeddingRecord.message_id.is_(None),
+            ~MessageRecord.content.startswith("[Вложение Telegram:"),
+        )
+        .order_by(MessageRecord.id)
+        .limit(limit)
+    )
+    return list(records.all())
 
 
 async def save_memory(
