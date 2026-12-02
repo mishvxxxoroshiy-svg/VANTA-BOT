@@ -1,6 +1,7 @@
 """Tests for consistent SQLite backup and restore."""
 
 import sqlite3
+import stat
 
 import pytest
 
@@ -58,3 +59,15 @@ def test_restore_rejects_same_file_as_backup_and_target(tmp_path):
     backup.write_bytes(b"not an empty path")
     with pytest.raises(ValueError):
         restore_sqlite_database(backup, backup)
+
+
+def test_backup_file_permissions_are_owner_only(tmp_path):
+    database = tmp_path / "vanta.db"
+    backup = tmp_path / "backup.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE notes (value TEXT NOT NULL)")
+        connection.execute("INSERT INTO notes(value) VALUES ('private data')")
+
+    saved = backup_sqlite_database(database, backup)
+
+    assert stat.S_IMODE(saved.stat().st_mode) == 0o600
