@@ -44,7 +44,7 @@ Gemini is currently the only configured provider. The generation model is config
 
        python -m vanta.main
 
-The bot responds to /start and /help, exposes /growth for the shared VANTA development diary and /learn_status for each visitor's consent state, handles ordinary text messages through Gemini when GEMINI_API_KEY is configured, records non-text Telegram attachments as events, and stores evidence-linked episodic memories extracted from successful text exchanges. Shared character development is disabled by default for every visitor; a visitor must explicitly use /learn_on to allow generalized reflection on future conversations, and can use /learn_off at any time. Archive and memory retrieval are scoped to the authenticated Telegram user. Extracted episodic memories and archived messages can be retrieved through semantic vector similarity as well as lexical matches; when embeddings are unavailable, lexical retrieval remains active.
+The bot responds to /start and /help, exposes /growth for the shared VANTA development diary, /learn_status for each visitor's consent state, /memories and /memory_forget for private memory controls, and /forget_me confirm for full private-data deletion, handles ordinary text messages through Gemini when GEMINI_API_KEY is configured, records non-text Telegram attachments as events, and stores evidence-linked episodic memories extracted from successful text exchanges. Shared character development is disabled by default for every visitor; a visitor must explicitly use /learn_on to allow generalized reflection on future conversations, and can use /learn_off at any time. Archive and memory retrieval are scoped to the authenticated Telegram user. Extracted episodic memories and archived messages can be retrieved through semantic vector similarity as well as lexical matches; when embeddings are unavailable, lexical retrieval remains active.
 
 
 ## Docker deployment
@@ -72,6 +72,14 @@ After configuring `.env` with the Gemini API key and database URL, the existing 
        python -m vanta.memory.index_archive
 
 The command processes messages in small pages, saves each successful vector immediately, and can be safely run again after interruption. Already indexed messages are skipped. It sends stored message text to the configured embedding model and may incur API usage; run it only when you want semantic search across the historical archive. New messages are indexed incrementally while the bot runs.
+
+
+### Privacy and memory controls
+
+- /memories lists the latest memories saved for the current Telegram account.
+- /memory_forget UUID removes one memory and its vector/audit records.
+- /forget_me first explains the scope; /forget_me confirm deletes that user's private conversations, memories, relationships, search vectors, and consent setting.
+- Already generalized changes to VANTA's shared character state are not rolled back by private-data deletion. The bot states this before confirmation.
 
 ## Configuration
 
