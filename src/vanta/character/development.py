@@ -53,6 +53,14 @@ class DevelopmentProposal(BaseModel):
             cleaned,
         ):
             raise ValueError("Development text must not contain contact details or URLs.")
+        if re.search(
+            r"\b(?:я|мне|меня|мой|моя|моё|мои|мы|наш|наша|наши|"
+            r"пользователь|собеседник|девушка|парень|подруга|друг|"
+            r"жена|муж|адрес)\b|[«»“”]",
+            cleaned,
+            re.IGNORECASE,
+        ):
+            raise ValueError("Development text must not contain personal stories or quotations.")
         return cleaned or None
 
     @field_validator("current_mood", "energy", "social_openness")
