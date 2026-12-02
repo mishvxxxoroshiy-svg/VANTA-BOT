@@ -23,7 +23,9 @@ from vanta.infrastructure.repositories import (
     get_or_create_conversation,
     load_character_development_history,
     load_character_state,
+    load_message_by_telegram_id,
     load_recent_messages,
+    has_assistant_reply_after_message,
     load_relationship_profile,
     save_character_state,
     save_relationship_profile,
@@ -287,6 +289,22 @@ def create_router(
                 telegram_chat_id=message.chat.id,
                 limit=HISTORY_LIMIT,
             )
+            existing_message = await load_message_by_telegram_id(
+                session,
+                authenticated_telegram_user_id=user.id,
+                telegram_chat_id=message.chat.id,
+                telegram_message_id=message.message_id,
+            )
+            if existing_message is not None:
+                if await has_assistant_reply_after_message(
+                    session,
+                    authenticated_telegram_user_id=user.id,
+                    message_id=existing_message.id,
+                ):
+                    return
+                previous_messages = [
+                    item for item in previous_messages if item.id != existing_message.id
+                ]
             search_terms = [
                 term for term in re.findall(r"[\w-]{4,}", user_text.lower())
                 if not term.isdigit()
