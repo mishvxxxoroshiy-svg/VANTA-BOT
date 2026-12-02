@@ -204,6 +204,35 @@ class EpisodicMemoryRecord(Base):
     )
 
 
+class MemoryEmbeddingRecord(Base):
+    """Portable JSON-stored vector index for owner-scoped episodic memories."""
+
+    __tablename__ = "memory_embeddings"
+    __table_args__ = (
+        Index("ix_memory_embeddings_owner", "telegram_user_id"),
+    )
+
+    memory_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("episodic_memories.memory_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    telegram_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    model: Mapped[str] = mapped_column(String(96), nullable=False)
+    dimensions: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    vector: Mapped[list] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
 class MemoryEventRecord(Base):
     """Append-only audit event for an episodic memory's lifecycle."""
 
