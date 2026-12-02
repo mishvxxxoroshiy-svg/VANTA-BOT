@@ -8,7 +8,6 @@ from pydantic import TypeAdapter, ValidationError
 from vanta.memory.models import MemoryCandidate
 from vanta.models.base import GenerationRequest, LLMProvider, ModelProviderError
 
-
 logger = logging.getLogger(__name__)
 _CANDIDATES = TypeAdapter(list[MemoryCandidate])
 
