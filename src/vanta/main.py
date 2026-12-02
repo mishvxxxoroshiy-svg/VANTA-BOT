@@ -45,7 +45,6 @@ async def main() -> None:
                 BotCommand(command="start", description="Начать знакомство"),
                 BotCommand(command="help", description="Список команд"),
                 BotCommand(command="my_id", description="Показать мой Telegram ID"),
-                BotCommand(command="my_id", description="Показать мой Telegram ID"),
                 BotCommand(command="growth", description="Общий дневник развития VANTA"),
                 BotCommand(command="relationship", description="История отношений с VANTA"),
                 BotCommand(command="memories", description="Мои сохранённые воспоминания"),
