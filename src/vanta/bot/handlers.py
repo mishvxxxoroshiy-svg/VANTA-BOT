@@ -5,6 +5,7 @@ import logging
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
+
 from vanta.bot.access import is_user_allowed
 from vanta.character.context import CharacterContext, ConversationTurn
 from vanta.character.core import CharacterCore
