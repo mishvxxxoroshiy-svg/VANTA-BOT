@@ -152,15 +152,6 @@ def create_router(
             profile = await load_relationship_profile(session, message.from_user.id)
         await message.answer(format_relationship_report(profile))
 
-    @router.message(Command("relationship"))
-    async def handle_relationship(message: Message) -> None:
-        if not allowed(message) or message.from_user is None:
-            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
-            return
-        async with database.sessions() as session:
-            profile = await load_relationship_profile(session, message.from_user.id)
-        await message.answer(format_relationship_report(profile))
-
     @router.message(Command("memories"))
     async def handle_memories(message: Message) -> None:
         if not allowed(message) or message.from_user is None:
@@ -247,7 +238,6 @@ def create_router(
             "/help — список команд\n"
             "/growth — мой общий дневник развития\n"
             "/relationship — история наших отношений\n"
-            "/relationship — как я помню историю наших отношений\n"
             "/memories — твои сохранённые воспоминания\n"
             "/memory_forget UUID — удалить одно воспоминание\n"
             "/forget_me — запросить удаление личного архива\n"
