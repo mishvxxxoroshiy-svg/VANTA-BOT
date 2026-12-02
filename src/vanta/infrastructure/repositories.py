@@ -23,6 +23,20 @@ from vanta.relationships.models import (
 )
 
 
+async def delete_user_data(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+) -> bool:
+    """Erase one user's private archive, memories, relationships, vectors, and consent."""
+    user = await session.get(UserRecord, authenticated_telegram_user_id)
+    if user is None:
+        return False
+    await session.delete(user)
+    await session.flush()
+    return True
+
+
 async def ensure_user(
     session: AsyncSession,
     telegram_user_id: int,
