@@ -18,11 +18,13 @@ async def extract_memories(
     *,
     user_message: str,
     assistant_message: str,
+    recent_context: list[dict[str, str]] | None = None,
 ) -> list[MemoryCandidate]:
     """Extract only explicit durable events; reject malformed or unsupported evidence."""
     prompt = {
         "user_message": user_message,
         "vanta_message": assistant_message,
+        "recent_context": recent_context or [],
     }
     request = GenerationRequest(
         system_instruction=(
