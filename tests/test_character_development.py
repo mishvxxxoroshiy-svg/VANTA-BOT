@@ -149,3 +149,58 @@ async def test_development_history_is_global_and_ordered(database):
         "астрономия",
         "сомневаться в поспешных выводах",
     }
+
+
+
+def test_vanta_can_change_non_numeric_inner_state():
+    state = CharacterState(
+        current_mood="спокойная",
+        energy="обычная",
+        social_openness="хочется общаться",
+    )
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.UPDATE_STATE,
+        current_mood="раздражённая, хочется побыть одной",
+        energy="низкая",
+        social_openness="предпочитаю тишину",
+        current_focus="разобраться в собственных границах",
+        confidence=0.9,
+    )
+
+    result = DevelopmentEngine().apply(proposal, state)
+
+    assert result.changed is True
+    assert result.proposal.decision is DevelopmentDecision.UPDATE_STATE
+    assert result.state.current_mood == "раздражённая, хочется побыть одной"
+    assert result.state.energy == "низкая"
+    assert result.state.social_openness == "предпочитаю тишину"
+    assert result.state.current_focus == "разобраться в собственных границах"
+
+
+def test_mood_change_without_explicit_decision_becomes_state_update():
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.NO_CHANGE,
+        current_mood="любопытная",
+        confidence=0.88,
+    )
+
+    result = DevelopmentEngine().apply(proposal, CharacterState())
+
+    assert result.changed is True
+    assert result.proposal.decision is DevelopmentDecision.UPDATE_STATE
+    assert result.state.current_mood == "любопытная"
+
+
+def test_low_confidence_inner_state_does_not_change():
+    state = CharacterState(current_mood="спокойная")
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.UPDATE_STATE,
+        current_mood="злая",
+        confidence=0.2,
+    )
+
+    result = DevelopmentEngine().apply(proposal, state)
+
+    assert result.changed is False
+    assert result.state.current_mood == "спокойная"
+    assert result.proposal.decision is DevelopmentDecision.NO_CHANGE
