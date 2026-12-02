@@ -22,7 +22,7 @@ The Gemini adapter is implemented but has not yet been verified with a live API 
 
 The application talks to models through the vendor-neutral `LLMProvider` contract in `src/vanta/models/base.py`. The Gemini SDK is isolated in `src/vanta/models/gemini.py`. Character logic and memory should depend on the neutral contract, never directly on Google SDK types.
 
-Gemini is currently the only configured provider. The generation model is configurable through `GEMINI_MODEL`; semantic recall uses `GEMINI_EMBEDDING_MODEL` (default `gemini-embedding-001`). The embedding capability is optional and provider-neutral at the application boundary.
+Gemini is currently the only configured provider. The generation model is configurable through `GEMINI_MODEL`; semantic recall uses `GEMINI_EMBEDDING_MODEL` (default `gemini-embedding-001`). The embedding capability is optional and provider-neutral at the application boundary. Gemini generation uses a low thinking level for responsive chat, a bounded 45-second request timeout, and rejects responses that finish with a truncation or other non-normal finish reason.
 
 ## Documentation
 
