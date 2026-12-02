@@ -22,7 +22,7 @@ from vanta.infrastructure.repositories import (
     search_user_messages,
 )
 from vanta.memory.extraction import extract_memories
-from vanta.memory.models import EpisodicMemory
+from vanta.memory.models import EpisodicMemory, MemoryActor
 from vanta.memory.repository import (
     load_open_commitments,
     save_memory,
@@ -250,7 +250,17 @@ def create_router(
                 )
                 async with database.sessions() as session:
                     for candidate in candidates:
-                        if candidate.evidence_text in user_text:
+                        if (
+                            candidate.actor is MemoryActor.USER
+                            and candidate.evidence_text in user_text
+                        ):
+                            source_message_id = user_message_record.id
+                        elif (
+                            candidate.actor is MemoryActor.VANTA
+                            and candidate.evidence_text in reply_text
+                        ):
+                            source_message_id = assistant_message_record.id
+                        elif candidate.evidence_text in user_text:
                             source_message_id = user_message_record.id
                         elif candidate.evidence_text in reply_text:
                             source_message_id = assistant_message_record.id
