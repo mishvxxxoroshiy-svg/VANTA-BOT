@@ -91,3 +91,13 @@ def test_restore_rejects_corrupt_backup_without_replacing_live_database(tmp_path
 
     assert values == [("keep me",)]
     assert list(tmp_path.glob("vanta.db.pre-restore-*"))
+
+
+
+def test_restore_rejects_using_live_database_as_its_own_backup(tmp_path):
+    database = tmp_path / "vanta.db"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE notes (value TEXT NOT NULL)")
+
+    with pytest.raises(ValueError, match="must differ"):
+        restore_sqlite_database(database, database)
