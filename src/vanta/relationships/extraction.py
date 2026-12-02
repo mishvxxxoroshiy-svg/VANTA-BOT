@@ -101,7 +101,7 @@ async def extract_relationship_candidate(
             )
         ),
         temperature=0.1,
-        max_output_tokens=500,
+        max_output_tokens=1_024,
     )
     try:
         result = await provider.generate(request)
