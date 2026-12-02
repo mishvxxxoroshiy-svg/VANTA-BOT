@@ -110,7 +110,7 @@ def create_router(
                 limit=HISTORY_LIMIT,
             )
             search_terms = [
-                term for term in re.findall(r"[\\w-]{4,}", user_text.lower())
+                term for term in re.findall(r"[\w-]{4,}", user_text.lower())
                 if not term.isdigit()
             ][:6]
             relevant_memories = await search_memories(
