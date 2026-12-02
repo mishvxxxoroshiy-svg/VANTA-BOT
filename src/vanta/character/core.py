@@ -30,7 +30,7 @@ class CharacterCore:
             + "\n"
             + current_state.snapshot()
             + "\n\nИСТОРИЯ СОБСТВЕННОГО РАЗВИТИЯ VANTA\n"
-            + ("\\n".join(development_history[-8:]) if development_history else "Пока нет зафиксированных изменений.")
+            + ("\n".join(development_history[-8:]) if development_history else "Пока нет зафиксированных изменений.")
             + "\nИспользуй историю как собственный опыт, но можешь пересматривать прежние выводы.\n"
             + "\n\nПРАВИЛА ДОЛГОВРЕМЕННОЙ ПАМЯТИ"
             + "\nИспользуй переданные воспоминания и архивные фрагменты только когда они "
