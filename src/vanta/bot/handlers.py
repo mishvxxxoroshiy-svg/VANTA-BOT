@@ -45,12 +45,11 @@ from vanta.memory.repository import (
 )
 from vanta.models.base import LLMProvider, ModelProviderError
 from vanta.relationships.engine import RelationshipEngine
-from vanta.relationships.presentation import format_relationship_report
-from vanta.relationships.presentation import format_relationship_report
 from vanta.relationships.extraction import (
     extract_relationship_candidate,
     may_contain_relationship_event,
 )
+from vanta.relationships.presentation import format_relationship_report
 
 logger = logging.getLogger(__name__)
 HISTORY_LIMIT = 12
