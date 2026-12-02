@@ -14,7 +14,8 @@ from vanta.infrastructure.database import (
     RelationshipEpisodeRecord,
     RelationshipProfileRecord,
     UserRecord,
-), create_database
+    create_database,
+)
 from vanta.infrastructure.repositories import (
     append_message,
     delete_user_data,
