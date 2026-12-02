@@ -76,6 +76,11 @@ class MessageRecord(Base):
     __tablename__ = "messages"
     __table_args__ = (
         Index("ix_messages_conversation_created", "conversation_id", "created_at"),
+        UniqueConstraint(
+            "conversation_id",
+            "telegram_message_id",
+            name="uq_messages_conversation_telegram_id",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
