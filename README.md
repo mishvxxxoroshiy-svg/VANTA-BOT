@@ -6,7 +6,7 @@ VANTA is a fictional character experience powered by AI models and software. The
 
 ## Project status
 
-Early foundation stage. Product vision, initial architecture, repository hygiene, validated configuration, Python package skeleton, and first configuration tests are in place. Telegram interaction, model integration, persistent memory, and scheduler are not implemented yet.
+Early foundation stage. Product vision and system architecture are documented. The repository includes Python package scaffolding, validated environment configuration, Telegram /start and /help handlers, a configurable user allowlist, and initial tests. AI responses, model integration, persistent memory, and the scheduler are not implemented yet.
 
 ## Technology
 
@@ -31,11 +31,12 @@ Early foundation stage. Product vision, initial architecture, repository hygiene
 
 4. Copy .env.example to .env.
 5. Add your Telegram bot token to .env. Keep this file private and never commit it.
-6. Run the package from the repository root:
+6. Optionally set ALLOWED_TELEGRAM_USER_IDS to comma-separated numeric Telegram user IDs. If empty, the bot has no user allowlist.
+7. Run the package from the repository root:
 
        python -m vanta.main
 
-At this early stage the entry point validates configuration and starts Telegram polling; message handlers and AI responses are not implemented yet.
+The bot currently responds to /start and /help. It does not generate AI replies yet.
 
 ## Configuration
 
