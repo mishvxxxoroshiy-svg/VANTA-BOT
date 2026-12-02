@@ -39,7 +39,7 @@ Relationships are represented as a user-owned sequence of meaningful episodes, n
 ### Memory subsystem
 Memory categories: working context; explicit user facts and preferences; episodic memories; per-user relationship summaries; and VANTA's own evolving state. Every user-scoped record has an ownership key, and every query is scoped to the authenticated Telegram user. Shared knowledge is separate and never receives private conversation content by default.
 
-Memory writes are conservative. Store durable useful information rather than every message. Provide inspect, correct, and forget operations before enabling long-term memory in production.
+Memory writes are conservative. The initial episodic-memory layer stores durable candidates such as promises, commitments, plans, unfinished topics, important events, relationship events, and user facts. Each record keeps actor, neutral summary, verbatim source evidence, optional interpretation, confidence, lifecycle status, due date, and source-message link separate. A second provider call extracts candidates after a successful text exchange; a candidate is accepted only when its evidence quote occurs verbatim in the current user or VANTA message. Recent dialogue may help interpret short references such as “yes, I promise”, but it cannot replace the exact evidence requirement. Active promises and plans are retrieved on later turns, and relevant memories plus matching historical messages are searched across the same user's chats. No retrieval query may omit the authenticated owner key. Status changes preserve original evidence. Automatic fulfilment/breach resolution, semantic/vector retrieval, user-facing inspect/correct/forget commands, and durable memory maintenance remain future work. Store durable useful information rather than every message.
 
 ### Model provider interface
 Define a provider-neutral generation contract. Provider adapters translate it to Gemini or another vendor. Provider code does not own memory, relationships, or character policy. Handle timeouts, rate limits, provider errors, and malformed responses explicitly. Never log API keys or full private prompts by default.
@@ -72,6 +72,7 @@ The initial SQLite schema currently creates:
 - conversations: chat metadata, uniquely scoped by both Telegram chat and user;
 - messages: minimal history required for context;
 - user_memories: explicit facts and preferences;
+- episodic_memories: evidence-linked events, promises, plans, unfinished topics, and their lifecycle state;
 - relationship_profiles: one relationship summary per Telegram user;
 - relationship_episodes: user-owned events with observations and revisable interpretations;
 - character_state: versioned global VANTA state.
@@ -126,7 +127,7 @@ Never store bot tokens, model API keys, or other secrets in the database.
 4. Character core and prompt/context assembly (initial implementation committed; persistence and integration remain).
 5. Initial SQLite schema, async session factory, startup initialization, user-isolated relationship repository, and conversation/message repositories (implemented; schema migrations remain).
 6. Relationship episode models and deterministic relationship engine, loaded from SQLite and supplied as user-specific context during Telegram turns (initial integration implemented; automatic event extraction and controlled profile updates remain).
-7. Episodic memory repository, explicit memory capture/review/forget workflows, and relationship summary maintenance.
+7. Evidence-linked episodic memory models, conservative extraction, owner-scoped persistence, active commitment retrieval, and cross-chat archive search (initial implementation); inspect/correct/forget workflows, semantic retrieval, and automatic lifecycle resolution remain.
 8. Bounded scheduler and opt-in proactive messaging.
 9. External integrations, beginning with explicitly authorized DARK ATLAS access.
 10. Deployment, monitoring, backups, and operational documentation.
