@@ -137,6 +137,61 @@ async def append_message(
     return record
 
 
+async def load_message_by_telegram_id(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    telegram_chat_id: int,
+    telegram_message_id: int,
+) -> MessageRecord | None:
+    """Find one previously persisted Telegram update inside its owner's chat."""
+    return await session.scalar(
+        select(MessageRecord)
+        .join(
+            ConversationRecord,
+            MessageRecord.conversation_id == ConversationRecord.id,
+        )
+        .where(
+            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+            ConversationRecord.telegram_chat_id == telegram_chat_id,
+            MessageRecord.telegram_message_id == telegram_message_id,
+        )
+    )
+
+
+async def has_assistant_reply_after_message(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    message_id: int,
+) -> bool:
+    """Check whether an incoming update already has a persisted assistant reply."""
+    source = await session.scalar(
+        select(MessageRecord)
+        .join(
+            ConversationRecord,
+            MessageRecord.conversation_id == ConversationRecord.id,
+        )
+        .where(
+            MessageRecord.id == message_id,
+            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+        )
+    )
+    if source is None:
+        raise LookupError("Incoming message not found for this user.")
+    reply_id = await session.scalar(
+        select(MessageRecord.id)
+        .where(
+            MessageRecord.conversation_id == source.conversation_id,
+            MessageRecord.role == "assistant",
+            MessageRecord.id > source.id,
+        )
+        .order_by(MessageRecord.id)
+        .limit(1)
+    )
+    return reply_id is not None
+
+
 async def load_recent_messages(
     session: AsyncSession,
     *,
