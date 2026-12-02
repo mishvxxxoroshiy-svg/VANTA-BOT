@@ -84,7 +84,12 @@ def test_character_core_can_use_a_shared_snapshot_without_mutating_its_default()
     shared = CharacterState(active_interests=["астрономия"])
     context = CharacterContext(user_message="Что тебе сейчас интересно?")
 
-    request = core.build_request(context, state=shared)
+    request = core.build_request(
+        context,
+        state=shared,
+        development_history=("adopt_interest: морская биология",),
+    )
 
     assert "астрономия" in request.system_instruction
+    assert "adopt_interest: морская биология" in request.system_instruction
     assert core.state.active_interests == []
