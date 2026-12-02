@@ -343,3 +343,40 @@ async def test_telegram_replay_detection_checks_persisted_reply(database):
             telegram_chat_id=9001,
             telegram_message_id=88,
         ) is None
+
+
+@pytest.mark.asyncio
+async def test_reply_target_must_belong_to_same_user_conversation(database):
+    async with database.sessions() as session:
+        first = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        second = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=202,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        source = await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=first.id,
+            role="user",
+            content="Моё сообщение.",
+        )
+        await session.commit()
+        source_id = source.id
+
+    async with database.sessions() as session:
+        with pytest.raises(PermissionError):
+            await append_message(
+                session,
+                authenticated_telegram_user_id=202,
+                conversation_id=second.id,
+                role="assistant",
+                content="Чужой ответ.",
+                reply_to_message_id=source_id,
+            )
