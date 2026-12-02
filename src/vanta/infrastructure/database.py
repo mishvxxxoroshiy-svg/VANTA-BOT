@@ -307,6 +307,38 @@ class CharacterStateRecord(Base):
     )
 
 
+
+class CharacterContributionRecord(Base):
+    """Per-user opt-in for contributing anonymized ideas to VANTA's shared growth."""
+
+    __tablename__ = "character_contributions"
+
+    telegram_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class CharacterDevelopmentEventRecord(Base):
+    """Append-only record of VANTA's own generalized development decisions."""
+
+    __tablename__ = "character_development_events"
+    __table_args__ = (Index("ix_character_development_events_created", "created_at"),)
+
+    event_id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    state_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class Database:
     """Own the async engine and session factory for one application process."""
 
