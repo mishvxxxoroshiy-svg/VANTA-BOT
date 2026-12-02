@@ -145,6 +145,11 @@ class RelationshipEpisodeRecord(Base):
     signal: Mapped[str] = mapped_column(String(32), nullable=False)
     event_description: Mapped[str] = mapped_column(Text, nullable=False)
     observed_user_response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_actor: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    source_message_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
+    )
     vanta_interpretation: Mapped[str | None] = mapped_column(Text, nullable=True)
     interpretation_confidence: Mapped[str] = mapped_column(String(16), default="unknown")
     unresolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
