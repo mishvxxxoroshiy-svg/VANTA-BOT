@@ -136,7 +136,11 @@ async def append_message(
             )
         )
         if existing is not None:
-            if existing.role != role or existing.content != content:
+            if (
+                existing.role != role
+                or existing.content != content
+                or existing.reply_to_message_id != reply_to_message_id
+            ):
                 raise ValueError("Telegram message ID already exists with different content.")
             return existing
 
@@ -180,7 +184,7 @@ async def has_assistant_reply_after_message(
     authenticated_telegram_user_id: int,
     message_id: int,
 ) -> bool:
-    """Check whether an incoming update already has a persisted assistant reply."""
+    """Check whether this exact incoming update has a persisted assistant reply."""
     source = await session.scalar(
         select(MessageRecord)
         .join(
