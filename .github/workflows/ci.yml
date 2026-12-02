@@ -12,6 +12,8 @@ on:
       - ".env.example"
       - "compose.yaml"
       - ".github/workflows/ci.yml"
+      - "README.md"
+      - "docs/**"
   pull_request:
     branches: [main]
     paths:
@@ -23,6 +25,8 @@ on:
       - ".env.example"
       - "compose.yaml"
       - ".github/workflows/ci.yml"
+      - "README.md"
+      - "docs/**"
   workflow_dispatch:
 
 concurrency:
