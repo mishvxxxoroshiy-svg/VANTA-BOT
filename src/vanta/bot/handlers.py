@@ -83,7 +83,7 @@ def create_router(
 
     @router.message(Command("my_id"))
     async def handle_my_id(message: Message) -> None:
-        if message.from_user is None:
+        if message.from_user is None or not await require_private_chat(message):
             return
         await message.answer(
             f"Твой Telegram ID: {message.from_user.id}\n"
