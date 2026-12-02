@@ -18,6 +18,7 @@ from vanta.infrastructure.repositories import (
     append_character_development_event,
     append_message,
     character_contribution_enabled,
+    delete_user_data,
     ensure_user,
     get_or_create_conversation,
     load_character_development_history,
@@ -32,6 +33,8 @@ from vanta.infrastructure.repositories import (
 from vanta.memory.extraction import extract_memories
 from vanta.memory.models import EpisodicMemory, MemoryActor
 from vanta.memory.repository import (
+    delete_user_memory,
+    list_user_memories,
     load_open_commitments,
     save_memory,
     save_memory_embedding,
@@ -127,6 +130,81 @@ def create_router(
             events = await load_character_development_history(session, limit=8)
         await message.answer(format_growth_report(state, events))
 
+    @router.message(Command("memories"))
+    async def handle_memories(message: Message) -> None:
+        if not allowed(message) or message.from_user is None:
+            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        async with database.sessions() as session:
+            memories = await list_user_memories(
+                session,
+                authenticated_telegram_user_id=message.from_user.id,
+                limit=10,
+            )
+        if not memories:
+            await message.answer("Пока у меня нет сохранённых долговременных воспоминаний о тебе.")
+            return
+        lines = ["Твои последние сохранённые воспоминания:"]
+        for item in memories:
+            lines.append(
+                f"\\n• [{item.memory_kind} · {item.status}] {item.event_summary[:220]}"
+                f"\\nID: {item.memory_id}"
+            )
+        lines.append("\\nУдалить одно: /memory_forget и полный ID.")
+        await message.answer("\\n".join(lines)[:3900])
+
+    @router.message(Command("memory_forget"))
+    async def handle_memory_forget(message: Message) -> None:
+        if not allowed(message) or message.from_user is None:
+            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) != 2 or len(parts[1].strip()) != 36:
+            await message.answer(
+                "Укажи полный ID воспоминания из команды /memories: "
+                "/memory_forget UUID"
+            )
+            return
+        async with database.sessions() as session:
+            deleted = await delete_user_memory(
+                session,
+                authenticated_telegram_user_id=message.from_user.id,
+                memory_id=parts[1].strip(),
+            )
+            await session.commit()
+        await message.answer(
+            "Воспоминание и его поисковый индекс удалены."
+            if deleted
+            else "Не нашла такое воспоминание в твоём личном архиве."
+        )
+
+    @router.message(Command("forget_me"))
+    async def handle_forget_me(message: Message) -> None:
+        if not allowed(message) or message.from_user is None:
+            await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
+            return
+        parts = (message.text or "").split(maxsplit=1)
+        if len(parts) != 2 or parts[1].strip().lower() != "confirm":
+            await message.answer(
+                "Это удалит весь твой личный архив VANTA: переписки, воспоминания, "
+                "отношения, поисковые индексы и настройки согласия. Уже обобщённые "
+                "изменения общей личности VANTA останутся. Для подтверждения отправь "
+                "/forget_me confirm."
+            )
+            return
+        async with database.sessions() as session:
+            deleted = await delete_user_data(
+                session,
+                authenticated_telegram_user_id=message.from_user.id,
+            )
+            await session.commit()
+        await message.answer(
+            "Твой личный архив и связанные с ним данные удалены. Общая история развития "
+            "VANTA не затронута."
+            if deleted
+            else "Для твоего аккаунта не нашлось сохранённых данных."
+        )
+
     @router.message(Command("help"))
     async def handle_help(message: Message) -> None:
         if not allowed(message):
@@ -137,6 +215,9 @@ def create_router(
             "/start — начать знакомство\n"
             "/help — список команд\n"
             "/growth — мой общий дневник развития\n"
+            "/memories — твои сохранённые воспоминания\n"
+            "/memory_forget UUID — удалить одно воспоминание\n"
+            "/forget_me — запросить удаление личного архива\n"
             "/learn_status — состояние участия в общем развитии\n"
             "/learn_on — разрешить обобщённое обучение на будущих беседах\n"
             "/learn_off — отключить такое обучение"
