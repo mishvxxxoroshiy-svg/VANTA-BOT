@@ -33,6 +33,9 @@ Coordinates each turn: identify the user, load user-scoped context and global ch
 ### Character core
 Contains stable identity constraints plus versioned dynamic temperament, interests, priorities, and unfinished intentions. Stable identity and evolving state are stored separately.
 
+### Relationship engine
+Relationships are represented as a user-owned sequence of meaningful episodes, not a numeric trust, affection, or loyalty score. Each episode keeps the event description, any observed user response, VANTA's interpretation, and the confidence in that interpretation as separate fields. VANTA may revise an interpretation when new information appears, but the recorded observation remains intact. An apology is another event; it does not automatically resolve a conflict or erase its history. Every operation checks the Telegram user ownership key before reading or changing a profile. The initial engine is deterministic and in-memory; database persistence and application-layer wiring are not yet enabled.
+
 ### Memory subsystem
 Memory categories: working context; explicit user facts and preferences; episodic memories; per-user relationship summaries; and VANTA's own evolving state. Every user-scoped record has an ownership key, and every query is scoped to the authenticated Telegram user. Shared knowledge is separate and never receives private conversation content by default.
 
@@ -121,9 +124,10 @@ Never store bot tokens, model API keys, or other secrets in the database.
 3. Provider-neutral model interface and Gemini adapter.
 4. Character core and prompt/context assembly (initial implementation committed; persistence and integration remain).
 5. SQLite persistence and user isolation.
-6. Episodic memory and relationship summaries.
-7. Bounded scheduler and opt-in proactive messaging.
-8. External integrations, beginning with explicitly authorized DARK ATLAS access.
-9. Deployment, monitoring, backups, and operational documentation.
+6. Relationship episode models and deterministic relationship engine (initial domain layer implemented; persistence and Telegram integration remain).
+7. Episodic memory persistence and relationship summaries.
+8. Bounded scheduler and opt-in proactive messaging.
+9. External integrations, beginning with explicitly authorized DARK ATLAS access.
+10. Deployment, monitoring, backups, and operational documentation.
 
 Each stage ends with tests, review of changed files, and a checkpoint commit. No stage is production-ready until its acceptance checks pass.
