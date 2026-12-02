@@ -17,11 +17,14 @@ from vanta.memory.models import (
 )
 from vanta.memory.repository import (
     load_memory_events,
+    load_unindexed_messages,
     load_open_commitments,
     save_memory,
     save_memory_embedding,
+    save_message_embedding,
     search_memories,
     search_memories_semantic,
+    search_messages_semantic,
     update_memory_status,
 )
 from vanta.models.base import GenerationResult
@@ -327,3 +330,80 @@ async def test_semantic_search_ignores_stale_or_dimension_mismatched_vectors(dat
         )
 
     assert found == []
+
+
+@pytest.mark.asyncio
+async def test_semantic_archive_search_is_owner_scoped_and_hash_checked(database):
+    first_id = await create_source_message(
+        database, 101, "Когда-нибудь хочу увидеть северное сияние."
+    )
+    second_id = await create_source_message(
+        database, 202, "Я мечтаю о путешествии на север."
+    )
+
+    async with database.sessions() as session:
+        await save_message_embedding(
+            session,
+            authenticated_telegram_user_id=101,
+            message_id=first_id,
+            vector=[1.0, 0.0, 0.0],
+            provider="test",
+            model="test-embedding",
+        )
+        await save_message_embedding(
+            session,
+            authenticated_telegram_user_id=202,
+            message_id=second_id,
+            vector=[1.0, 0.0, 0.0],
+            provider="test",
+            model="test-embedding",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        found = await search_messages_semantic(
+            session,
+            authenticated_telegram_user_id=101,
+            query_vector=[0.99, 0.1, 0.0],
+            model="test-embedding",
+            minimum_similarity=0.8,
+        )
+        assert [message.id for message, _score in found] == [first_id]
+
+        source = await session.get(__import__(
+            "vanta.infrastructure.database", fromlist=["MessageRecord"]
+        ).MessageRecord, first_id)
+        source.content = "Исправленное содержание исходного сообщения."
+        await session.commit()
+
+    async with database.sessions() as session:
+        stale = await search_messages_semantic(
+            session,
+            authenticated_telegram_user_id=101,
+            query_vector=[1.0, 0.0, 0.0],
+            model="test-embedding",
+        )
+
+    assert stale == []
+
+
+@pytest.mark.asyncio
+async def test_archive_backfill_lists_only_unindexed_text_messages(database):
+    first_id = await create_source_message(database, 101, "Первое сообщение для индекса.")
+    second_id = await create_source_message(database, 101, "Второе сообщение для индекса.")
+
+    async with database.sessions() as session:
+        await save_message_embedding(
+            session,
+            authenticated_telegram_user_id=101,
+            message_id=first_id,
+            vector=[0.5, 0.5],
+            provider="test",
+            model="test-embedding",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        pending = await load_unindexed_messages(session, limit=10)
+
+    assert [message.id for message in pending] == [second_id]
