@@ -62,18 +62,26 @@ def create_router(
             "Доступные команды:\n/start — начать знакомство\n/help — список команд"
         )
 
-    @router.message(F.text & ~F.text.startswith("/"))
-    async def handle_text(message: Message) -> None:
+    @router.message()
+    async def handle_message(message: Message) -> None:
         user = message.from_user
         if user is None or not allowed(message):
             await message.answer("Доступ к этому экземпляру VANTA не открыт для вашего аккаунта.")
             return
 
         user_text = (message.text or "").strip()
-        if not user_text:
+        if user_text.startswith("/"):
             return
 
-        # Persist the incoming message before contacting the model. History is read
+        is_text_message = bool(user_text)
+        if not is_text_message:
+            attachment_label = f"[Вложение Telegram: {message.content_type}]"
+            if message.caption:
+                attachment_label += f"\nПодпись: {message.caption.strip()}"
+            user_text = attachment_label
+
+        # Persist every supported incoming Telegram message before model generation.
+        # History is read
         # before the current turn is appended, so it cannot appear twice in context.
         async with database.sessions() as session:
             await ensure_user(
@@ -122,7 +130,12 @@ def create_router(
             telegram_user_id=str(user.id),
         )
 
-        if provider is None:
+        if not is_text_message:
+            reply_text = (
+                "Я получила вложение и сохранила факт его отправки и подпись. "
+                "Но пока ещё не умею разбирать содержимое таких файлов."
+            )
+        elif provider is None:
             reply_text = (
                 "Я пока не могу ответить содержательно: модель не подключена. "
                 "Моё сообщение и твой текст сохранены, так что история не потеряется."
