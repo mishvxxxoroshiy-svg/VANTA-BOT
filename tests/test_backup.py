@@ -72,3 +72,22 @@ def test_backup_file_permissions_are_owner_only(tmp_path):
     saved = backup_sqlite_database(database, backup)
 
     assert stat.S_IMODE(saved.stat().st_mode) == 0o600
+
+
+
+def test_restore_rejects_corrupt_backup_without_replacing_live_database(tmp_path):
+    database = tmp_path / "vanta.db"
+    corrupt_backup = tmp_path / "corrupt.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE notes (value TEXT NOT NULL)")
+        connection.execute("INSERT INTO notes(value) VALUES ('keep me')")
+    corrupt_backup.write_bytes(b"this is not a sqlite database")
+
+    with pytest.raises(sqlite3.DatabaseError):
+        restore_sqlite_database(corrupt_backup, database)
+
+    with sqlite3.connect(database) as connection:
+        values = connection.execute("SELECT value FROM notes").fetchall()
+
+    assert values == [("keep me",)]
+    assert list(tmp_path.glob("vanta.db.pre-restore-*"))
