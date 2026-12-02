@@ -22,14 +22,16 @@ async def index_archive() -> int:
     """Index existing text messages in bounded pages without loading the whole archive."""
     settings = get_settings()
     database = create_database(settings.database_url)
-    provider = create_model_provider(settings)
-    embed = getattr(provider, "embed", None)
-    if embed is None:
-        raise RuntimeError("The configured model provider does not support embeddings.")
+    provider = None
 
     indexed = 0
     after_message_id = 0
     try:
+        provider = create_model_provider(settings)
+        embed = getattr(provider, "embed", None)
+        if embed is None:
+            raise RuntimeError("The configured model provider does not support embeddings.")
+
         await database.initialize()
         while True:
             async with database.sessions() as session:
@@ -76,10 +78,13 @@ async def index_archive() -> int:
                     raise
             logger.info("Indexed %s archive messages so far", indexed)
     finally:
-        close = getattr(provider, "close", None)
-        if close is not None:
-            await close()
-        await database.close()
+        try:
+            if provider is not None:
+                close = getattr(provider, "close", None)
+                if close is not None:
+                    await close()
+        finally:
+            await database.close()
 
     return indexed
 
