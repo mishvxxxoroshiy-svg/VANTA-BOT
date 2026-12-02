@@ -69,9 +69,11 @@ async def index_archive() -> int:
                     indexed += 1
                 except Exception:
                     logger.exception(
-                        "Archive indexing failed for message_id=%s; continuing",
+                        "Archive indexing failed for message_id=%s; stopping to avoid "
+                        "repeated provider requests",
                         message.id,
                     )
+                    raise
             logger.info("Indexed %s archive messages so far", indexed)
     finally:
         close = getattr(provider, "close", None)
