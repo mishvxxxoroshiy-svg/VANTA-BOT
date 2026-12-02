@@ -176,7 +176,7 @@ async def test_relationship_profile_round_trips_through_sqlite(database):
     )
 
     async with database.sessions() as session:
-        await save_relationship_profile(session, profile)
+        await save_relationship_profile(session, profile, authenticated_telegram_user_id=101)
         await session.commit()
 
     async with database.sessions() as session:
@@ -200,8 +200,8 @@ async def test_relationship_repository_never_returns_another_users_profile(datab
 
     engine = RelationshipEngine()
     async with database.sessions() as session:
-        await save_relationship_profile(session, engine.create_profile("101"))
-        await save_relationship_profile(session, engine.create_profile("202"))
+        await save_relationship_profile(session, engine.create_profile("101"), authenticated_telegram_user_id=101)
+        await save_relationship_profile(session, engine.create_profile("202"), authenticated_telegram_user_id=202)
         await session.commit()
 
     async with database.sessions() as session:
@@ -231,10 +231,25 @@ async def test_repository_rejects_episode_owned_by_different_user(database):
     other_profile.episodes = owner_profile.episodes
 
     async with database.sessions() as session:
-        await save_relationship_profile(session, owner_profile)
+        await save_relationship_profile(session, owner_profile, authenticated_telegram_user_id=101)
         await session.commit()
 
     async with database.sessions() as session:
         with pytest.raises(PermissionError):
-            await save_relationship_profile(session, other_profile)
+            await save_relationship_profile(session, other_profile, authenticated_telegram_user_id=202)
         await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_repository_rejects_profile_not_owned_by_authenticated_user(database):
+    from vanta.infrastructure.repositories import save_relationship_profile
+    from vanta.relationships import RelationshipEngine
+
+    profile = RelationshipEngine().create_profile("101")
+    async with database.sessions() as session:
+        with pytest.raises(PermissionError):
+            await save_relationship_profile(
+                session,
+                profile,
+                authenticated_telegram_user_id=202,
+            )
