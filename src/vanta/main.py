@@ -13,6 +13,9 @@ from vanta.models.base import LLMProvider
 from vanta.models.factory import create_model_provider
 
 
+logger = logging.getLogger(__name__)
+
+
 async def main() -> None:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level.upper())
@@ -24,7 +27,7 @@ async def main() -> None:
     if settings.gemini_api_key is not None:
         provider = create_model_provider(settings)
     else:
-        logging.warning(
+        logger.warning(
             "GEMINI_API_KEY is not configured; VANTA will persist messages "
             "but cannot generate model responses."
         )
@@ -36,8 +39,8 @@ async def main() -> None:
 
     try:
         await database.initialize()
-        logging.info("VANTA database initialized")
-        logging.info("Starting VANTA Telegram bot")
+        logger.info("VANTA database initialized")
+        logger.info("Starting VANTA Telegram bot")
         await dispatcher.start_polling(bot)
     finally:
         if provider is not None:
