@@ -723,11 +723,19 @@ def create_router(
                             state_version = saved_state.version
                         else:
                             state_version = global_character_state.version
-                        summary = (
-                            result.proposal.interest
-                            or result.proposal.reflection
-                            or "VANTA решила не принимать предложенную идею."
-                        )
+                        if result.proposal.interest:
+                            summary = result.proposal.interest
+                        elif result.proposal.reflection:
+                            summary = result.proposal.reflection
+                        elif result.proposal.decision.value == "update_state":
+                            summary = (
+                                "Внутреннее состояние обновлено: "
+                                f"настроение — {result.state.current_mood}; "
+                                f"энергия — {result.state.energy}; "
+                                f"общительность — {result.state.social_openness}."
+                            )
+                        else:
+                            summary = "VANTA решила не принимать предложенную идею."
                         await append_character_development_event(
                             session,
                             decision=result.proposal.decision.value,
