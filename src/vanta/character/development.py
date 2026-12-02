@@ -12,6 +12,7 @@ from vanta.models.base import GenerationRequest, LLMProvider
 
 class DevelopmentDecision(StrEnum):
     ADOPT_INTEREST = "adopt_interest"
+    DORMANT_INTEREST = "dormant_interest"
     DEFER = "defer"
     REJECT = "reject"
     REFLECT = "reflect"
@@ -107,9 +108,11 @@ class DevelopmentEngine:
             "Не соглашайся автоматически и не выдумывай интерес. Можно отвергнуть "
             "идею, отложить её или ничего не менять. Не делай выводов о личности "
             "собеседника.\n"
-            "Выбирай decision: adopt_interest, defer, reject, reflect, update_state, no_change. "
+            "Выбирай decision: adopt_interest, dormant_interest, defer, reject, reflect, update_state, no_change. "
             "adopt_interest означает, что тема действительно заинтересовала VANTA; "
-            "defer — вопрос стоит обдумать позже; reject — неинтересно или неубедительно; "
+            "dormant_interest — прежняя тема временно перестала привлекать внимание, "
+            "перенеси её в dormant interests, не удаляя историю; "
+            "defer — вопрос стоит обдумать позже; reject — новая идея неинтересна или неубедительна; "
             "reflect — есть обобщённый вывод о собственном подходе; no_change — "
             "диалог не должен менять состояние. Уверенность оценивай строго. "
             "Если нет безопасной обобщённой идеи, верни no_change.\n"
@@ -170,6 +173,27 @@ class DevelopmentEngine:
                         item for item in state.dormant_interests
                         if item.casefold() != interest.casefold()
                     ]
+                    updates.update(active_interests=active, dormant_interests=dormant)
+                else:
+                    decision = DevelopmentDecision.NO_CHANGE
+            elif decision is DevelopmentDecision.DORMANT_INTEREST:
+                interest = proposal.interest
+                active_match = next(
+                    (
+                        item for item in state.active_interests
+                        if interest and item.casefold() == interest.casefold()
+                    ),
+                    None,
+                )
+                if active_match is not None:
+                    active = [
+                        item for item in state.active_interests
+                        if item.casefold() != active_match.casefold()
+                    ]
+                    dormant = [
+                        *state.dormant_interests,
+                        active_match,
+                    ][-self.MAX_INTERESTS :]
                     updates.update(active_interests=active, dormant_interests=dormant)
                 else:
                     decision = DevelopmentDecision.NO_CHANGE
