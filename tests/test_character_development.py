@@ -62,6 +62,21 @@ def test_vanta_can_defer_a_topic_without_adopting_it_as_an_interest():
     assert result.state.unfinished_threads == ["этика искусственного интеллекта"]
 
 
+def test_vanta_can_reject_an_idea_without_changing_her_state():
+    state = CharacterState(active_interests=["астрономия"])
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.REJECT,
+        rationale="Тема не вызвала интереса.",
+        confidence=0.95,
+    )
+
+    result = DevelopmentEngine().apply(proposal, state)
+
+    assert result.changed is False
+    assert result.state == state
+    assert result.proposal.decision is DevelopmentDecision.REJECT
+
+
 def test_development_proposal_rejects_contact_details():
     with pytest.raises(ValidationError):
         DevelopmentProposal(
