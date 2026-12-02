@@ -1,9 +1,9 @@
 """Consistent SQLite backup and restore helpers using SQLite's online backup API."""
 
 import argparse
-from contextlib import closing
 import os
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
