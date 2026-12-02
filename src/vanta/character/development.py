@@ -97,7 +97,7 @@ class DevelopmentEngine:
                     "сохраняй личные данные собеседника. Верни один корректный JSON-объект."
                 ),
                 temperature=0.25,
-                max_output_tokens=450,
+                max_output_tokens=1_024,
             )
         )
         raw = response.text.strip()
