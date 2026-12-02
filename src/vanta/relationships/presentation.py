@@ -1,10 +1,5 @@
 """User-facing, private view of one VANTA relationship history."""
 
-from __future__ import annotations
-
-from vanta.relationships.models import RelationshipProfile
-
-
 _SIGNAL_LABELS = {
     "positive_moment": "тёплый момент",
     "conflict": "конфликт",
@@ -17,7 +12,7 @@ _SIGNAL_LABELS = {
 }
 
 
-def format_relationship_report(profile: RelationshipProfile | None) -> str:
+def format_relationship_report(profile: "RelationshipProfile | None") -> str:
     """Render only the authenticated user's relationship profile."""
     if profile is None or not profile.episodes:
         return (
