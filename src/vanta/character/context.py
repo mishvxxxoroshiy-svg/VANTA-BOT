@@ -1,7 +1,7 @@
 """Build a bounded, user-scoped context for one character turn."""
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
