@@ -13,7 +13,7 @@ def test_settings_parse_allowed_user_ids() -> None:
     assert settings.proactive_messages_enabled is False
 
 
-def test_settings_empty_allowlist_is_unrestricted() -> None:
+def test_settings_empty_allowlist_remains_empty_for_fail_closed_access() -> None:
     settings = Settings(telegram_bot_token='test-token', allowed_telegram_user_ids_raw='')
     assert settings.allowed_telegram_user_ids == []
 
