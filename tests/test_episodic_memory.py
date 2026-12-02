@@ -1,6 +1,7 @@
 """Tests for evidence-linked episodic memory and owner isolation."""
 
 import pytest
+from sqlalchemy import func, select
 
 from vanta.infrastructure.database import (
     CharacterContributionRecord,
@@ -534,12 +535,6 @@ async def test_full_private_data_deletion_cascades_to_archive_and_memories(datab
         )
         await session.commit()
 
-        conversation = await session.scalar(
-            select(ConversationRecord).where(
-                ConversationRecord.telegram_user_id == 101
-            )
-        )
-        await session.flush()
         await session.execute(
             MessageEmbeddingRecord.__table__.insert().values(
                 message_id=source_id,
