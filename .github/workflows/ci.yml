@@ -19,6 +19,8 @@ on:
       - "tests/**"
       - "pyproject.toml"
       - "Dockerfile"
+      - ".dockerignore"
+      - ".env.example"
       - "compose.yaml"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
