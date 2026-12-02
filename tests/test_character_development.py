@@ -11,7 +11,9 @@ from vanta.character.development import (
 from vanta.character.state import CharacterState
 from vanta.infrastructure.database import create_database
 from vanta.infrastructure.repositories import (
+    append_character_development_event,
     character_contribution_enabled,
+    load_character_development_history,
     set_character_contribution,
 )
 
@@ -120,3 +122,30 @@ async def test_shared_learning_is_disabled_until_explicit_opt_in(database):
         assert await character_contribution_enabled(
             session, telegram_user_id=1001
         ) is False
+
+
+
+@pytest.mark.asyncio
+async def test_development_history_is_global_and_ordered(database):
+    async with database.sessions() as session:
+        await append_character_development_event(
+            session,
+            decision="adopt_interest",
+            summary="астрономия",
+            state_version=1,
+        )
+        await append_character_development_event(
+            session,
+            decision="reflect",
+            summary="сомневаться в поспешных выводах",
+            state_version=2,
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        history = await load_character_development_history(session, limit=8)
+
+    assert [event.summary for event in history] == [
+        "астрономия",
+        "сомневаться в поспешных выводах",
+    ]
