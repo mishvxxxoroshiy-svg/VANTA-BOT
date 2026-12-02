@@ -147,3 +147,93 @@ async def test_profiles_are_keyed_separately_by_telegram_user(database):
         "Summary A",
         "Summary B",
     ]
+
+
+@pytest.mark.asyncio
+async def test_relationship_profile_round_trips_through_sqlite(database):
+    from vanta.relationships import (
+        InterpretationConfidence,
+        RelationshipEngine,
+        RelationshipSignal,
+    )
+    from vanta.infrastructure.repositories import (
+        load_relationship_profile,
+        save_relationship_profile,
+    )
+
+    engine = RelationshipEngine()
+    profile = engine.create_profile("101")
+    profile = engine.record_episode(
+        profile,
+        telegram_user_id="101",
+        signal=RelationshipSignal.CONFLICT,
+        event_description="A joke landed badly.",
+        observed_user_response="The user stopped replying.",
+        vanta_interpretation="I may have hurt them.",
+        interpretation_confidence=InterpretationConfidence.LOW,
+        unresolved=True,
+    )
+
+    async with database.sessions() as session:
+        await save_relationship_profile(session, profile)
+        await session.commit()
+
+    async with database.sessions() as session:
+        restored = await load_relationship_profile(session, 101)
+
+    assert restored is not None
+    assert restored.telegram_user_id == "101"
+    assert len(restored.episodes) == 1
+    assert restored.episodes[0].event_description == "A joke landed badly."
+    assert restored.episodes[0].observed_user_response == "The user stopped replying."
+    assert restored.episodes[0].interpretation_confidence is InterpretationConfidence.LOW
+
+
+@pytest.mark.asyncio
+async def test_relationship_repository_never_returns_another_users_profile(database):
+    from vanta.infrastructure.repositories import (
+        load_relationship_profile,
+        save_relationship_profile,
+    )
+    from vanta.relationships import RelationshipEngine
+
+    engine = RelationshipEngine()
+    async with database.sessions() as session:
+        await save_relationship_profile(session, engine.create_profile("101"))
+        await save_relationship_profile(session, engine.create_profile("202"))
+        await session.commit()
+
+    async with database.sessions() as session:
+        first = await load_relationship_profile(session, 101)
+        second = await load_relationship_profile(session, 202)
+
+    assert first is not None and second is not None
+    assert first.telegram_user_id == "101"
+    assert second.telegram_user_id == "202"
+    assert first.telegram_user_id != second.telegram_user_id
+
+
+@pytest.mark.asyncio
+async def test_repository_rejects_episode_owned_by_different_user(database):
+    from vanta.infrastructure.repositories import save_relationship_profile
+    from vanta.relationships import RelationshipEngine, RelationshipSignal
+
+    engine = RelationshipEngine()
+    owner_profile = engine.create_profile("101")
+    owner_profile = engine.record_episode(
+        owner_profile,
+        telegram_user_id="101",
+        signal=RelationshipSignal.OBSERVATION,
+        event_description="Private event for user 101.",
+    )
+    other_profile = engine.create_profile("202")
+    other_profile.episodes = owner_profile.episodes
+
+    async with database.sessions() as session:
+        await save_relationship_profile(session, owner_profile)
+        await session.commit()
+
+    async with database.sessions() as session:
+        with pytest.raises(PermissionError):
+            await save_relationship_profile(session, other_profile)
+        await session.rollback()
