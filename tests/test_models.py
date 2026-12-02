@@ -137,7 +137,6 @@ async def test_gemini_adapter_rejects_unsupported_embedding_task():
         await provider.embed("Hello", task_type="CLASSIFICATION")
 
 
-
 @pytest.mark.asyncio
 async def test_gemini_adapter_rejects_truncated_generation():
     provider = GeminiProvider(
