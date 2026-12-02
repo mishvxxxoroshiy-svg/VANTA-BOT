@@ -19,6 +19,7 @@ from vanta.infrastructure.repositories import (
     load_recent_messages,
     load_relationship_profile,
     save_relationship_profile,
+    search_user_messages,
 )
 from vanta.memory.extraction import extract_memories
 from vanta.memory.models import EpisodicMemory
@@ -119,6 +120,12 @@ def create_router(
                 terms=search_terms,
                 limit=6,
             )
+            archived_messages = await search_user_messages(
+                session,
+                authenticated_telegram_user_id=user.id,
+                terms=search_terms,
+                limit=6,
+            )
             open_commitments = await load_open_commitments(
                 session,
                 authenticated_telegram_user_id=user.id,
@@ -163,6 +170,14 @@ def create_router(
                 f"confidence={memory.confidence}] {memory.event_summary} "
                 f"Доказательство: «{memory.evidence_text}»"
             )
+
+        recent_ids = {item.id for item in previous_messages}
+        for archived in archived_messages:
+            if archived.id not in recent_ids:
+                memory_context.append(
+                    f"[Фрагмент более раннего чата; роль={archived.role}] "
+                    f"{archived.content[:1200]}"
+                )
 
         model_generated = False
         if not is_text_message:
