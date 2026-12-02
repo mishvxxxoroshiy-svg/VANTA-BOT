@@ -11,6 +11,7 @@ from vanta.bot.access import is_user_allowed
 from vanta.character.context import CharacterContext, ConversationTurn
 from vanta.character.core import CharacterCore
 from vanta.character.development import DevelopmentEngine
+from vanta.character.growth import format_growth_report, format_learning_status
 from vanta.config import Settings
 from vanta.infrastructure.database import Database
 from vanta.infrastructure.repositories import (
@@ -114,16 +115,7 @@ def create_router(
             enabled = await character_contribution_enabled(
                 session, telegram_user_id=message.from_user.id
             )
-        if enabled:
-            await message.answer(
-                "Обобщённое участие в развитии моей общей личности включено. "
-                "Личные архивы остаются раздельными. Отключить можно командой /learn_off."
-            )
-        else:
-            await message.answer(
-                "Участие в развитии моей общей личности выключено. Это состояние по умолчанию. "
-                "Включить можно командой /learn_on."
-            )
+        await message.answer(format_learning_status(enabled))
 
     @router.message(Command("growth"))
     async def handle_growth(message: Message) -> None:
@@ -133,8 +125,6 @@ def create_router(
         async with database.sessions() as session:
             state = await load_character_state(session)
             events = await load_character_development_history(session, limit=8)
-        from vanta.character.growth import format_growth_report
-
         await message.answer(format_growth_report(state, events))
 
     @router.message(Command("help"))
