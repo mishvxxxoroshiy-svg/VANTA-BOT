@@ -12,7 +12,6 @@ from vanta.infrastructure.database import create_database
 from vanta.models.base import LLMProvider
 from vanta.models.factory import create_model_provider
 
-
 logger = logging.getLogger(__name__)
 
 
