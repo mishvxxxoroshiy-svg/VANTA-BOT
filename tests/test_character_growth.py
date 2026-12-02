@@ -40,3 +40,19 @@ def test_learning_status_is_explicit_for_both_states():
     assert "включено" in format_learning_status(True)
     assert "/learn_on" in format_learning_status(False)
     assert "по умолчанию" in format_learning_status(False)
+
+
+
+def test_growth_report_displays_vanta_mood_without_numeric_scores():
+    state = CharacterState(
+        current_mood="любопытная",
+        energy="обычная",
+        social_openness="сегодня хочется разговаривать",
+    )
+
+    report = format_growth_report(state, [])
+
+    assert "моё настроение: любопытная" in report
+    assert "Энергия: обычная" in report
+    assert "сегодня хочется разговаривать" in report
+    assert "/100" not in report
