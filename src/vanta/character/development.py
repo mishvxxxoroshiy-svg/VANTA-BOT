@@ -1,0 +1,160 @@
+"""Privacy-aware reflection and autonomous development decisions for VANTA."""
+
+import json
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from vanta.character.state import CharacterState
+from vanta.models.base import GenerationRequest, LLMProvider
+
+
+class DevelopmentDecision(StrEnum):
+    ADOPT_INTEREST = "adopt_interest"
+    DEFER = "defer"
+    REJECT = "reject"
+    REFLECT = "reflect"
+    NO_CHANGE = "no_change"
+
+
+class DevelopmentProposal(BaseModel):
+    """A short, generalized self-development proposal; never a user memory."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: DevelopmentDecision = DevelopmentDecision.NO_CHANGE
+    interest: str | None = Field(default=None, max_length=80)
+    reflection: str | None = Field(default=None, max_length=500)
+    rationale: str = Field(default="", max_length=400)
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+
+    @field_validator("interest", "reflection", "rationale")
+    @classmethod
+    def clean_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(value.split()).strip()
+        return cleaned or None
+
+
+class DevelopmentResult(BaseModel):
+    """Validated decision and resulting shared state."""
+
+    proposal: DevelopmentProposal
+    state: CharacterState
+    changed: bool
+
+
+class DevelopmentEngine:
+    """Reflect on opted-in turns and evolve only VANTA-owned generalized state."""
+
+    MIN_CONFIDENCE = 0.72
+    MAX_INTERESTS = 20
+    MAX_THREADS = 12
+
+    async def reflect(
+        self,
+        provider: LLMProvider,
+        *,
+        user_message: str,
+        assistant_message: str,
+        state: CharacterState,
+    ) -> DevelopmentResult:
+        """Ask the model for a privacy-safe proposal, then apply bounded decisions."""
+        prompt = (
+            "Проанализируй этот диалог как опыт, который может повлиять на развитие "
+            "персонажа VANTA. Это не задача запоминать собеседника. Ищи только "
+            "обобщённую тему, идею, аргумент или интеллектуальный вопрос, который "
+            "может заинтересовать саму VANTA.\n"
+            "СТРОГИЕ ПРАВИЛА: не включай имена, контакты, места, биографические "
+            "подробности, личные признания, цитаты или сведения, по которым можно "
+            "узнать собеседника. Не превращай частную историю в общий факт. "
+            "Не соглашайся автоматически и не выдумывай интерес. Можно отвергнуть "
+            "идею, отложить её или ничего не менять. Не делай выводов о личности "
+            "собеседника.\n"
+            "Выбирай decision: adopt_interest, defer, reject, reflect, no_change. "
+            "adopt_interest означает, что тема действительно заинтересовала VANTA; "
+            "defer — вопрос стоит обдумать позже; reject — неинтересно или неубедительно; "
+            "reflect — есть обобщённый вывод о собственном подходе; no_change — "
+            "диалог не должен менять состояние. Уверенность оценивай строго. "
+            "Если нет безопасной обобщённой идеи, верни no_change.\n"
+            "Верни только JSON с полями decision, interest, reflection, rationale, "
+            "confidence. Поля interest/reflection могут быть null.\n\n"
+            f"Текущее состояние VANTA: {state.model_dump_json(exclude_none=True)}\n"
+            f"Сообщение собеседника: {user_message[:2500]}\n"
+            f"Ответ VANTA: {assistant_message[:2500]}"
+        )
+        response = await provider.generate(
+            GenerationRequest(
+                prompt=prompt,
+                system_instruction=(
+                    "Ты выполняешь внутреннюю рефлексию персонажа. Не раскрывай и не "
+                    "сохраняй личные данные собеседника. Верни один корректный JSON-объект."
+                ),
+                temperature=0.25,
+                max_output_tokens=450,
+            )
+        )
+        raw = response.text.strip()
+        if raw.startswith("```"):
+            raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+        try:
+            proposal = DevelopmentProposal.model_validate(json.loads(raw))
+        except (json.JSONDecodeError, ValidationError):
+            proposal = DevelopmentProposal()
+
+        return self.apply(proposal, state)
+
+    def apply(
+        self,
+        proposal: DevelopmentProposal,
+        state: CharacterState,
+    ) -> DevelopmentResult:
+        """Apply only a high-confidence, bounded decision chosen by VANTA."""
+        updates: dict = {}
+        decision = proposal.decision
+
+        if proposal.confidence < self.MIN_CONFIDENCE:
+            decision = DevelopmentDecision.NO_CHANGE
+        elif decision is DevelopmentDecision.ADOPT_INTEREST:
+            interest = proposal.interest
+            if interest and interest.casefold() not in {
+                item.casefold() for item in state.active_interests
+            }:
+                active = [*state.active_interests, interest][-self.MAX_INTERESTS :]
+                dormant = [
+                    item for item in state.dormant_interests
+                    if item.casefold() != interest.casefold()
+                ]
+                updates.update(active_interests=active, dormant_interests=dormant)
+            else:
+                decision = DevelopmentDecision.NO_CHANGE
+        elif decision is DevelopmentDecision.DEFER:
+            thread = proposal.interest or proposal.reflection
+            if thread and thread.casefold() not in {
+                item.casefold() for item in state.unfinished_threads
+            }:
+                updates["unfinished_threads"] = [
+                    *state.unfinished_threads,
+                    thread,
+                ][-self.MAX_THREADS :]
+            else:
+                decision = DevelopmentDecision.NO_CHANGE
+        elif decision is DevelopmentDecision.REFLECT and proposal.reflection:
+            updates["recent_self_reflection"] = proposal.reflection
+        else:
+            decision = DevelopmentDecision.NO_CHANGE
+
+        changed = bool(updates)
+        if changed:
+            updates["updated_at"] = CharacterState().updated_at
+            next_state = state.model_copy(update=updates)
+        else:
+            next_state = state
+
+        normalized_proposal = proposal.model_copy(update={"decision": decision})
+        return DevelopmentResult(
+            proposal=normalized_proposal,
+            state=next_state,
+            changed=changed,
+        )
