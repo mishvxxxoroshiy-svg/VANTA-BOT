@@ -376,6 +376,23 @@ def _upgrade_sqlite_schema(connection) -> None:
                 connection.exec_driver_sql(
                     f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}"
                 )
+    if "messages" in tables:
+        connection.exec_driver_sql(
+            """
+            UPDATE messages AS assistant
+            SET reply_to_message_id = (
+                SELECT incoming.id
+                FROM messages AS incoming
+                WHERE incoming.conversation_id = assistant.conversation_id
+                  AND incoming.role = 'user'
+                  AND incoming.id < assistant.id
+                ORDER BY incoming.id DESC
+                LIMIT 1
+            )
+            WHERE assistant.role = 'assistant'
+              AND assistant.reply_to_message_id IS NULL
+            """
+        )
 
 
 class Database:
