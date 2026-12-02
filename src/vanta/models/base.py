@@ -36,3 +36,17 @@ class LLMProvider(Protocol):
 
     async def close(self) -> None:
         """Release provider resources."""
+
+
+
+@runtime_checkable
+class EmbeddingProvider(Protocol):
+    """Optional provider capability for semantic retrieval."""
+
+    async def embed(
+        self,
+        text: str,
+        *,
+        task_type: str,
+    ) -> list[float]:
+        """Return a dense vector for retrieval or query text."""
