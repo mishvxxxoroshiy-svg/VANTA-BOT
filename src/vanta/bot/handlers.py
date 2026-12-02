@@ -158,7 +158,7 @@ def create_router(
             await session.commit()
 
         # Persist the incoming turn before making any model or embedding request.
-        if is_text_message and embed_method is not None:
+        if (is_text_message or bool(message.caption)) and embed_method is not None:
             try:
                 query_embedding = await embed_method(
                     user_text[:2000],
@@ -302,7 +302,7 @@ def create_router(
             logger.exception("Could not persist VANTA reply for user_id=%s", user.id)
             return
 
-        if embed_method is not None and is_text_message:
+        if embed_method is not None:
             try:
                 reply_embedding = await embed_method(
                     f"Роль: assistant. Сообщение: {reply_text[:4000]}",
