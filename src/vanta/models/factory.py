@@ -13,6 +13,7 @@ def create_model_provider(settings: Settings) -> LLMProvider:
         return GeminiProvider(
             api_key=settings.gemini_api_key.get_secret_value(),
             model=settings.gemini_model,
+            embedding_model=settings.gemini_embedding_model,
         )
 
     # Settings validation should make this unreachable; retain a safe guard.
