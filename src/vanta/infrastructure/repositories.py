@@ -386,3 +386,23 @@ async def append_character_development_event(
     session.add(record)
     await session.flush()
     return record
+
+
+
+async def load_character_development_history(
+    session: AsyncSession,
+    *,
+    limit: int = 8,
+) -> list[CharacterDevelopmentEventRecord]:
+    """Load recent global development decisions for VANTA's own continuity."""
+    if limit < 1:
+        return []
+    records = await session.scalars(
+        select(CharacterDevelopmentEventRecord)
+        .order_by(
+            CharacterDevelopmentEventRecord.created_at.desc(),
+            CharacterDevelopmentEventRecord.event_id.desc(),
+        )
+        .limit(min(limit, 50))
+    )
+    return list(reversed(records.all()))
