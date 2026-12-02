@@ -1,0 +1,18 @@
+services:
+  vanta:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vanta-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////app/data/vanta.db
+    volumes:
+      - vanta-data:/app/data
+    init: true
+    stop_grace_period: 30s
+
+volumes:
+  vanta-data:
