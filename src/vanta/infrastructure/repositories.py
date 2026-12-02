@@ -225,6 +225,9 @@ async def load_relationship_profile(
             signal=RelationshipSignal(item.signal),
             event_description=item.event_description,
             observed_user_response=item.observed_user_response,
+            evidence_text=item.evidence_text,
+            evidence_actor=item.evidence_actor,
+            source_message_id=item.source_message_id,
             vanta_interpretation=item.vanta_interpretation,
             interpretation_confidence=InterpretationConfidence(
                 item.interpretation_confidence
@@ -283,6 +286,9 @@ async def save_relationship_profile(
         item.signal = episode.signal.value
         item.event_description = episode.event_description
         item.observed_user_response = episode.observed_user_response
+        item.evidence_text = episode.evidence_text
+        item.evidence_actor = episode.evidence_actor
+        item.source_message_id = episode.source_message_id
         item.vanta_interpretation = episode.vanta_interpretation
         item.interpretation_confidence = episode.interpretation_confidence.value
         item.unresolved = episode.unresolved
