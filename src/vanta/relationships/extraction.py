@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -13,6 +14,18 @@ from vanta.relationships.models import (
 )
 
 logger = logging.getLogger(__name__)
+_RELATIONSHIP_HINTS = re.compile(
+    r"обид|задел|извин|прости|прощ|границ|не хочу|не пиши|отстань|"
+    r"перестал|скуч|рад видеть|приятно общ|спасибо|разочар|злюсь|"
+    r"сердит|ссор|поссор|поддерж|довер|предал|сблиз|отношен|"
+    r"важен|важна|уважа|неприятно|мне больно|не трогай",
+    re.IGNORECASE,
+)
+
+
+def may_contain_relationship_event(user_message: str, assistant_message: str) -> bool:
+    """Avoid an extra model call for ordinary turns with no relationship signal."""
+    return bool(_RELATIONSHIP_HINTS.search(f"{user_message}\n{assistant_message}"))
 
 
 class RelationshipEvidenceActor(StrEnum):
