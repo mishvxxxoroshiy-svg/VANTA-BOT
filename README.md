@@ -51,7 +51,7 @@ The bot responds to /start and /help, exposes /my_id to show the caller's own Te
 ## Docker deployment
 
 1. Copy .env.example to .env and set TELEGRAM_BOT_TOKEN and GEMINI_API_KEY.
-2. For a private test bot, set ALLOWED_TELEGRAM_USER_IDS to your numeric Telegram user ID. If this value is empty, the current access policy allows any Telegram user who can reach the bot.
+2. Set ALLOWED_TELEGRAM_USER_IDS to your numeric Telegram user ID. If this value is empty, access is denied to everyone except the private-chat /my_id setup command.
 3. Start the service:
 
        docker compose up -d --build
