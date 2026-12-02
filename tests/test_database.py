@@ -5,7 +5,6 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from vanta.infrastructure.database import (
-    Base,
     ConversationRecord,
     Database,
     RelationshipEpisodeRecord,
@@ -64,6 +63,40 @@ async def test_user_and_conversation_are_persisted(database):
 
     assert users == 1
     assert conversations == 1
+
+
+@pytest.mark.asyncio
+async def test_group_chat_conversations_are_separated_by_user(database):
+    async with database.sessions() as session:
+        session.add_all(
+            [
+                UserRecord(telegram_user_id=101),
+                UserRecord(telegram_user_id=202),
+            ]
+        )
+        await session.flush()
+        session.add_all(
+            [
+                ConversationRecord(
+                    telegram_user_id=101,
+                    telegram_chat_id=-500,
+                    chat_type="group",
+                ),
+                ConversationRecord(
+                    telegram_user_id=202,
+                    telegram_chat_id=-500,
+                    chat_type="group",
+                ),
+            ]
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        count = await session.scalar(
+            select(func.count()).select_from(ConversationRecord)
+        )
+
+    assert count == 2
 
 
 @pytest.mark.asyncio
@@ -176,7 +209,9 @@ async def test_relationship_profile_round_trips_through_sqlite(database):
     )
 
     async with database.sessions() as session:
-        await save_relationship_profile(session, profile, authenticated_telegram_user_id=101)
+        await save_relationship_profile(
+            session, profile, authenticated_telegram_user_id=101
+        )
         await session.commit()
 
     async with database.sessions() as session:
@@ -200,8 +235,12 @@ async def test_relationship_repository_never_returns_another_users_profile(datab
 
     engine = RelationshipEngine()
     async with database.sessions() as session:
-        await save_relationship_profile(session, engine.create_profile("101"), authenticated_telegram_user_id=101)
-        await save_relationship_profile(session, engine.create_profile("202"), authenticated_telegram_user_id=202)
+        await save_relationship_profile(
+            session, engine.create_profile("101"), authenticated_telegram_user_id=101
+        )
+        await save_relationship_profile(
+            session, engine.create_profile("202"), authenticated_telegram_user_id=202
+        )
         await session.commit()
 
     async with database.sessions() as session:
@@ -236,7 +275,9 @@ async def test_repository_rejects_episode_owned_by_different_user(database):
 
     async with database.sessions() as session:
         with pytest.raises(PermissionError):
-            await save_relationship_profile(session, other_profile, authenticated_telegram_user_id=202)
+            await save_relationship_profile(
+                session, other_profile, authenticated_telegram_user_id=202
+            )
         await session.rollback()
 
 
