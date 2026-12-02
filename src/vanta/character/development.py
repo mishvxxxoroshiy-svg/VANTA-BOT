@@ -1,11 +1,12 @@
 """Privacy-aware reflection and autonomous development decisions for VANTA."""
 
 import json
+import re
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from vanta.character.state import CharacterState
+from vanta.character.state import CharacterState, utc_now
 from vanta.models.base import GenerationRequest, LLMProvider
 
 
@@ -34,6 +35,8 @@ class DevelopmentProposal(BaseModel):
         if value is None:
             return None
         cleaned = " ".join(value.split()).strip()
+        if re.search(r"(?:https?://|www\\.|[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|\\+?\\d[\\d ()-]{7,}\\d)", cleaned):
+            raise ValueError("Development text must not contain contact details or URLs.")
         return cleaned or None
 
 
@@ -147,7 +150,7 @@ class DevelopmentEngine:
 
         changed = bool(updates)
         if changed:
-            updates["updated_at"] = CharacterState().updated_at
+            updates["updated_at"] = utc_now()
             next_state = state.model_copy(update=updates)
         else:
             next_state = state
