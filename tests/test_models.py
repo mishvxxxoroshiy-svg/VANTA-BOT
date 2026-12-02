@@ -26,7 +26,10 @@ class FakeGeminiClient:
         self.error = error
         self.closed = False
         self.aio = SimpleNamespace(
-            models=SimpleNamespace(generate_content=self.generate_content),
+            models=SimpleNamespace(
+                generate_content=self.generate_content,
+                embed_content=self.embed_content,
+            ),
             aclose=self.aclose,
         )
 
@@ -34,6 +37,13 @@ class FakeGeminiClient:
         if self.error:
             raise self.error
         return SimpleNamespace(text=self.response_text)
+
+    async def embed_content(self, **kwargs):
+        if self.error:
+            raise self.error
+        return SimpleNamespace(
+            embeddings=[SimpleNamespace(values=[0.1, 0.2, 0.3])]
+        )
 
     async def aclose(self):
         self.closed = True
@@ -87,3 +97,24 @@ async def test_gemini_adapter_rejects_empty_response() -> None:
 
     with pytest.raises(ModelProviderError, match="empty text response"):
         await provider.generate(GenerationRequest(prompt="Hello"))
+
+
+@pytest.mark.asyncio
+async def test_gemini_adapter_normalizes_embeddings():
+    client = FakeGeminiClient()
+    provider = GeminiProvider(api_key="", client=client)
+
+    vector = await provider.embed(
+        "A memory about a future trip.",
+        task_type="RETRIEVAL_DOCUMENT",
+    )
+
+    assert vector == [0.1, 0.2, 0.3]
+
+
+@pytest.mark.asyncio
+async def test_gemini_adapter_rejects_unsupported_embedding_task():
+    provider = GeminiProvider(api_key="", client=FakeGeminiClient())
+
+    with pytest.raises(ValueError, match="Unsupported embedding task"):
+        await provider.embed("Hello", task_type="CLASSIFICATION")
