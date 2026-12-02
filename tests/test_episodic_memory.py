@@ -2,7 +2,18 @@
 
 import pytest
 
-from vanta.infrastructure.database import MessageRecord, UserRecord, create_database
+from vanta.infrastructure.database import (
+    CharacterContributionRecord,
+    CharacterDevelopmentEventRecord,
+    ConversationRecord,
+    EpisodicMemoryRecord,
+    MemoryEmbeddingRecord,
+    MessageEmbeddingRecord,
+    MessageRecord,
+    RelationshipEpisodeRecord,
+    RelationshipProfileRecord,
+    UserRecord,
+), create_database
 from vanta.infrastructure.repositories import (
     append_message,
     delete_user_data,
@@ -476,6 +487,22 @@ async def test_user_can_list_and_delete_only_their_own_memory(database):
         assert await list_user_memories(
             session, authenticated_telegram_user_id=101
         ) == []
+
+        for model in (
+            ConversationRecord,
+            EpisodicMemoryRecord,
+            MemoryEmbeddingRecord,
+            MessageEmbeddingRecord,
+            CharacterContributionRecord,
+            RelationshipProfileRecord,
+            RelationshipEpisodeRecord,
+        ):
+            assert await session.scalar(select(func.count()).select_from(model)) == 0
+
+        # Shared VANTA development history is deliberately not user-owned.
+        assert await session.get(
+            CharacterDevelopmentEventRecord, "global-development-event"
+        ) is not None
         assert [item.memory_id for item in await list_user_memories(
             session, authenticated_telegram_user_id=202
         )] == [second.memory_id]
@@ -504,6 +531,57 @@ async def test_full_private_data_deletion_cascades_to_archive_and_memories(datab
             vector=[1.0, 0.0],
             provider="test",
             model="test-embedding",
+        )
+        await session.commit()
+
+        conversation = await session.scalar(
+            select(ConversationRecord).where(
+                ConversationRecord.telegram_user_id == 101
+            )
+        )
+        await session.flush()
+        await session.execute(
+            MessageEmbeddingRecord.__table__.insert().values(
+                message_id=source_id,
+                telegram_user_id=101,
+                provider="test",
+                model="test-embedding",
+                dimensions=2,
+                content_hash="a" * 64,
+                vector=[1.0, 0.0],
+            )
+        )
+        await session.execute(
+            CharacterContributionRecord.__table__.insert().values(
+                telegram_user_id=101,
+                enabled=True,
+            )
+        )
+        await session.execute(
+            RelationshipProfileRecord.__table__.insert().values(
+                telegram_user_id=101,
+                relationship_summary="Private relationship.",
+                communication_observations=[],
+                boundaries=[],
+            )
+        )
+        await session.execute(
+            RelationshipEpisodeRecord.__table__.insert().values(
+                episode_id="relationship-episode-101",
+                telegram_user_id=101,
+                signal="conflict",
+                event_description="Private relationship event.",
+                interpretation_confidence="low",
+                unresolved=True,
+            )
+        )
+        await session.execute(
+            CharacterDevelopmentEventRecord.__table__.insert().values(
+                event_id="global-development-event",
+                decision="adopt_interest",
+                summary="A shared VANTA interest.",
+                state_version=1,
+            )
         )
         await session.commit()
 
