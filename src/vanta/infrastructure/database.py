@@ -52,7 +52,11 @@ class UserRecord(Base):
 class ConversationRecord(Base):
     __tablename__ = "conversations"
     __table_args__ = (
-        UniqueConstraint("telegram_chat_id", name="uq_conversations_telegram_chat_id"),
+        UniqueConstraint(
+            "telegram_chat_id",
+            "telegram_user_id",
+            name="uq_conversations_chat_user",
+        ),
         Index("ix_conversations_user_id", "telegram_user_id"),
     )
 
