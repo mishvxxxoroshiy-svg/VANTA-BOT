@@ -7,12 +7,12 @@ from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     DateTime,
     ForeignKey,
     Index,
-    JSON,
     Integer,
     String,
     Text,
