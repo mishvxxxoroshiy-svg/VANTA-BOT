@@ -26,8 +26,9 @@ This checklist separates code-level readiness from a live deployment that requir
 
 ## Operations
 
-- [ ] Configure a protected, tested backup schedule for the SQLite volume.
-- [ ] Test restoring a backup to a separate database before relying on it.
+- [ ] Configure a protected, tested backup schedule using python -m vanta.infrastructure.backup --destination /app/data/backups.
+- [ ] Copy backups outside the Docker volume; a backup stored only beside the live database is not disaster recovery.
+- [ ] Test restore_sqlite_database against a separate target database before relying on the backup process.
 - [ ] Monitor container restarts, Telegram polling errors, and Gemini API errors.
 - [ ] Review API usage and costs before enabling shared learning for multiple users.
 - [ ] Keep proactive messaging disabled until explicit opt-in, frequency caps, quiet hours, and a kill switch exist.
