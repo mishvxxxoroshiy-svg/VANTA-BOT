@@ -55,6 +55,45 @@ from vanta.relationships.presentation import format_relationship_report
 
 logger = logging.getLogger(__name__)
 HISTORY_LIMIT = 12
+TELEGRAM_TEXT_LIMIT = 3_900
+
+
+def split_telegram_text(text: str, limit: int = TELEGRAM_TEXT_LIMIT) -> list[str]:
+    """Split text below Telegram's UTF-16 message limit without losing characters."""
+    if limit < 1:
+        raise ValueError("Telegram text limit must be positive.")
+    if not text:
+        return []
+
+    remaining = text
+    chunks: list[str] = []
+    while remaining:
+        units = 0
+        end = 0
+        preferred_end = 0
+        for index, character in enumerate(remaining):
+            units += 2 if ord(character) > 0xFFFF else 1
+            if units > limit:
+                break
+            end = index + 1
+            if character.isspace():
+                preferred_end = end
+
+        if end == len(remaining):
+            chunks.append(remaining)
+            break
+
+        if end == 0:
+            end = 1
+        cut = (
+            preferred_end
+            if preferred_end and preferred_end >= end // 2
+            else end
+        )
+        chunks.append(remaining[:cut])
+        remaining = remaining[cut:]
+
+    return chunks
 
 
 def create_router(
@@ -522,7 +561,12 @@ def create_router(
                     "Твоё сообщение сохранено."
                 )
 
-        sent_message = await message.answer(reply_text)
+        sent_message = None
+        for reply_chunk in split_telegram_text(reply_text):
+            sent_message = await message.answer(reply_chunk)
+        if sent_message is None:
+            logger.error("VANTA generated an empty reply for user_id=%s", user.id)
+            return
 
         # Store only the text Telegram actually accepted for delivery.
         try:
