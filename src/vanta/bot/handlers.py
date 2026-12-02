@@ -462,6 +462,9 @@ def create_router(
                     user_message=user_text,
                     assistant_message=reply_text,
                     state=global_character_state,
+                    development_history=tuple(
+                        f"{event.decision}: {event.summary}" for event in development_events
+                    ),
                 )
                 if result.changed or result.proposal.decision.value == "reject":
                     async with database.sessions() as session:
