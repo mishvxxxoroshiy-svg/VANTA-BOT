@@ -90,18 +90,7 @@ def create_router(
                 attachment_label += f"\nПодпись: {message.caption.strip()}"
             user_text = attachment_label
 
-        # Query embeddings are optional: if the provider does not support them or
-        # the API is unavailable, lexical archive retrieval remains available.
-        query_embedding = None
         embed_method = getattr(provider, "embed", None) if provider is not None else None
-        if is_text_message and embed_method is not None:
-            try:
-                query_embedding = await embed_method(
-                    user_text[:2000],
-                    task_type="RETRIEVAL_QUERY",
-                )
-            except Exception:
-                logger.exception("Semantic query embedding failed for user_id=%s", user.id)
 
         # Persist every supported incoming Telegram message before model generation.
         # History is read before the current turn is appended, so it cannot appear twice.
@@ -135,17 +124,6 @@ def create_router(
                 limit=6,
             )
             semantic_memories = []
-            if query_embedding is not None:
-                try:
-                    semantic_memories = await search_memories_semantic(
-                        session,
-                        authenticated_telegram_user_id=user.id,
-                        query_vector=query_embedding,
-                        model=settings.gemini_embedding_model,
-                        limit=8,
-                    )
-                except Exception:
-                    logger.exception("Semantic memory search failed for user_id=%s", user.id)
             archived_messages = await search_user_messages(
                 session,
                 authenticated_telegram_user_id=user.id,
@@ -175,6 +153,24 @@ def create_router(
                 telegram_message_id=message.message_id,
             )
             await session.commit()
+
+        # Persist the incoming turn before making any model or embedding request.
+        if is_text_message and embed_method is not None:
+            try:
+                query_embedding = await embed_method(
+                    user_text[:2000],
+                    task_type="RETRIEVAL_QUERY",
+                )
+                async with database.sessions() as session:
+                    semantic_memories = await search_memories_semantic(
+                        session,
+                        authenticated_telegram_user_id=user.id,
+                        query_vector=query_embedding,
+                        model=settings.gemini_embedding_model,
+                        limit=8,
+                    )
+            except Exception:
+                logger.exception("Semantic memory recall failed for user_id=%s", user.id)
 
         history = tuple(
             ConversationTurn(role=item.role, content=item.content)
