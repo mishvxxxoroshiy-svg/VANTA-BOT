@@ -147,11 +147,11 @@ def create_router(
         lines = ["Твои последние сохранённые воспоминания:"]
         for item in memories:
             lines.append(
-                f"\\n• [{item.memory_kind} · {item.status}] {item.event_summary[:220]}"
-                f"\\nID: {item.memory_id}"
+                f"\n• [{item.memory_kind} · {item.status}] {item.event_summary[:220]}"
+                f"\nID: {item.memory_id}"
             )
-        lines.append("\\nУдалить одно: /memory_forget и полный ID.")
-        await message.answer("\\n".join(lines)[:3900])
+        lines.append("\nУдалить одно: /memory_forget и полный ID.")
+        await message.answer("\n".join(lines)[:3900])
 
     @router.message(Command("memory_forget"))
     async def handle_memory_forget(message: Message) -> None:
