@@ -1,6 +1,7 @@
 """Deterministic operations for user-isolated relationship histories."""
 
 from datetime import datetime
+
 from vanta.relationships.models import (
     InterpretationConfidence,
     RelationshipEpisode,
@@ -89,12 +90,18 @@ class RelationshipEngine:
             raise ValueError("max_episodes must be non-negative")
 
         lines = [
-            "Это история отношений с конкретным пользователем. "
-            "Не превращай её в числовую оценку доверия.",
-            "Отделяй наблюдаемые события от интерпретаций VANTA. "
-            "Интерпретации могут быть ошибочными и иметь разную степень уверенности.",
-            "Извинение или примирение не стирает автоматически прошлые события "
-            "и не доказывает, что всё полностью восстановлено.",
+            (
+                "Это история отношений с конкретным пользователем. "
+                "Не превращай её в числовую оценку доверия."
+            ),
+            (
+                "Отделяй наблюдаемые события от интерпретаций VANTA. "
+                "Интерпретации могут быть ошибочными и иметь разную степень уверенности."
+            ),
+            (
+                "Извинение или примирение не стирает автоматически прошлые события "
+                "и не доказывает, что всё полностью восстановлено."
+            ),
         ]
         if profile.relationship_summary:
             lines.append(f"Текущее резюме: {profile.relationship_summary}")
