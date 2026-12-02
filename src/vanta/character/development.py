@@ -35,7 +35,7 @@ class DevelopmentProposal(BaseModel):
         if value is None:
             return None
         cleaned = " ".join(value.split()).strip()
-        if re.search(r"(?:https?://|www\\.|[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}|\\+?\\d[\\d ()-]{7,}\\d)", cleaned):
+        if re.search(r"(?:https?://|www\.|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\+?\d[\d ()-]{7,}\d)", cleaned):
             raise ValueError("Development text must not contain contact details or URLs.")
         return cleaned or None
 
