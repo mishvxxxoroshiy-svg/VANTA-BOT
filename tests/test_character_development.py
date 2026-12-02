@@ -124,7 +124,6 @@ async def test_shared_learning_is_disabled_until_explicit_opt_in(database):
         ) is False
 
 
-
 @pytest.mark.asyncio
 async def test_development_history_is_global_and_ordered(database):
     async with database.sessions() as session:
@@ -149,7 +148,6 @@ async def test_development_history_is_global_and_ordered(database):
         "астрономия",
         "сомневаться в поспешных выводах",
     }
-
 
 
 def test_vanta_can_change_non_numeric_inner_state():
@@ -206,7 +204,6 @@ def test_low_confidence_inner_state_does_not_change():
     assert result.proposal.decision is DevelopmentDecision.NO_CHANGE
 
 
-
 def test_development_proposal_rejects_numeric_mood_scales():
     with pytest.raises(ValidationError):
         DevelopmentProposal(
@@ -216,7 +213,6 @@ def test_development_proposal_rejects_numeric_mood_scales():
         )
 
 
-
 def test_development_proposal_rejects_personal_story_and_quotation():
     with pytest.raises(ValidationError):
         DevelopmentProposal(
@@ -224,7 +220,6 @@ def test_development_proposal_rejects_personal_story_and_quotation():
             reflection="Моя подруга сказала: «я боюсь»",
             confidence=0.9,
         )
-
 
 
 def test_vanta_can_let_an_old_interest_go_dormant_without_erasing_it():
