@@ -8,6 +8,8 @@ on:
       - "tests/**"
       - "pyproject.toml"
       - "Dockerfile"
+      - ".dockerignore"
+      - ".env.example"
       - "compose.yaml"
       - ".github/workflows/ci.yml"
   pull_request:
@@ -45,3 +47,9 @@ jobs:
         run: pytest
       - name: Run Ruff
         run: ruff check .
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+      - name: Build Docker image
+        run: docker build --tag vanta-bot:ci .
