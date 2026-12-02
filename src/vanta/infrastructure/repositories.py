@@ -1,8 +1,9 @@
 """User-scoped persistence repositories for conversations and relationships."""
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from vanta.character.state import CharacterState
 from vanta.infrastructure.database import (
     CharacterStateRecord,
     ConversationRecord,
@@ -12,7 +13,6 @@ from vanta.infrastructure.database import (
     UserRecord,
     utc_now,
 )
-from vanta.character.state import CharacterState
 from vanta.relationships.models import (
     InterpretationConfidence,
     RelationshipEpisode,
@@ -281,7 +281,7 @@ async def load_character_state(session: AsyncSession) -> CharacterState:
     """Load VANTA's one shared character state, independent of user relationships."""
     record = await session.get(CharacterStateRecord, "global")
     if record is None:
-        return CharacterState()
+        return CharacterState(version=0)
     payload = dict(record.payload or {})
     payload["version"] = record.version
     return CharacterState.model_validate(payload)
@@ -293,23 +293,43 @@ async def save_character_state(
     *,
     expected_version: int | None,
 ) -> CharacterState:
-    """Save the shared state with optimistic concurrency protection."""
+    """Save the shared state with an atomic optimistic version check."""
     record = await session.get(CharacterStateRecord, "global")
+    next_version = 1 if record is None else record.version + 1
     if record is None:
         if expected_version not in (None, 0):
             raise RuntimeError("Global character state changed; reload before saving.")
-        next_version = 1
-        record = CharacterStateRecord(state_key="global", version=next_version, payload={})
-        session.add(record)
-    else:
-        if expected_version != record.version:
-            raise RuntimeError("Global character state changed; reload before saving.")
-        next_version = record.version + 1
-        record.version = next_version
+    elif expected_version != record.version:
+        raise RuntimeError("Global character state changed; reload before saving.")
 
     saved_state = state.model_copy(
         update={"version": next_version, "updated_at": utc_now()}
     )
-    record.payload = saved_state.model_dump(mode="json", exclude={"version"})
+    payload = saved_state.model_dump(mode="json", exclude={"version"})
+
+    if record is None:
+        session.add(
+            CharacterStateRecord(
+                state_key="global",
+                version=next_version,
+                payload=payload,
+            )
+        )
+    else:
+        result = await session.execute(
+            update(CharacterStateRecord)
+            .where(
+                CharacterStateRecord.state_key == "global",
+                CharacterStateRecord.version == expected_version,
+            )
+            .values(
+                version=next_version,
+                payload=payload,
+                updated_at=saved_state.updated_at,
+            )
+        )
+        if result.rowcount != 1:
+            raise RuntimeError("Global character state changed; reload before saving.")
+
     await session.flush()
     return saved_state
