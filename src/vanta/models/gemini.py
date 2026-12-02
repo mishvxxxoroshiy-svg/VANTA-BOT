@@ -21,11 +21,13 @@ class GeminiProvider:
         self,
         api_key: str,
         model: str = "gemini-3.8-flash",
+        embedding_model: str = "gemini-embedding-001",
         client: genai.Client | None = None,
     ) -> None:
         if not api_key and client is None:
             raise ValueError("A Gemini API key is required.")
         self.model = model
+        self.embedding_model = embedding_model
         self._client = client or genai.Client(api_key=api_key)
         self._async_client = self._client.aio
 
@@ -73,7 +75,7 @@ class GeminiProvider:
 
         try:
             response = await self._async_client.models.embed_content(
-                model="gemini-embedding-001",
+                model=self.embedding_model,
                 contents=text,
                 config=types.EmbedContentConfig(
                     task_type=task_type,
