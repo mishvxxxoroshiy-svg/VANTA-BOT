@@ -4,12 +4,15 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.infrastructure.database import (
+    CharacterStateRecord,
     ConversationRecord,
     MessageRecord,
     RelationshipEpisodeRecord,
     RelationshipProfileRecord,
     UserRecord,
+    utc_now,
 )
+from vanta.character.state import CharacterState
 from vanta.relationships.models import (
     InterpretationConfidence,
     RelationshipEpisode,
@@ -271,3 +274,42 @@ async def save_relationship_profile(
         item.occurred_at = episode.occurred_at
 
     await session.flush()
+
+
+
+async def load_character_state(session: AsyncSession) -> CharacterState:
+    """Load VANTA's one shared character state, independent of user relationships."""
+    record = await session.get(CharacterStateRecord, "global")
+    if record is None:
+        return CharacterState()
+    payload = dict(record.payload or {})
+    payload["version"] = record.version
+    return CharacterState.model_validate(payload)
+
+
+async def save_character_state(
+    session: AsyncSession,
+    state: CharacterState,
+    *,
+    expected_version: int | None,
+) -> CharacterState:
+    """Save the shared state with optimistic concurrency protection."""
+    record = await session.get(CharacterStateRecord, "global")
+    if record is None:
+        if expected_version not in (None, 0):
+            raise RuntimeError("Global character state changed; reload before saving.")
+        next_version = 1
+        record = CharacterStateRecord(state_key="global", version=next_version, payload={})
+        session.add(record)
+    else:
+        if expected_version != record.version:
+            raise RuntimeError("Global character state changed; reload before saving.")
+        next_version = record.version + 1
+        record.version = next_version
+
+    saved_state = state.model_copy(
+        update={"version": next_version, "updated_at": utc_now()}
+    )
+    record.payload = saved_state.model_dump(mode="json", exclude={"version"})
+    await session.flush()
+    return saved_state
