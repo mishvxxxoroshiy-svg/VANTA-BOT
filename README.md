@@ -66,6 +66,18 @@ The bot responds to /start and /help, exposes /my_id to show the caller's own Te
 
 The Compose deployment stores SQLite data in a named Docker volume. Running docker compose down -v deletes that volume and permanently deletes the bot database; do not use it unless you intend to erase the stored data. Keep .env outside version control.
 
+## Database backup and restore
+
+Create a consistent SQLite backup from a running Docker deployment:
+
+    docker compose exec vanta python -m vanta.infrastructure.backup --destination /app/data/backups
+
+The utility uses SQLite's online backup API, checks database integrity, writes the backup atomically, and restricts the backup file permissions. Copy a backup out of the Docker volume with:
+
+    docker cp vanta-bot:/app/data/backups/vanta-YYYYMMDDTHHMMSSZ.sqlite3 ./backups/
+
+To restore, stop the bot first. Copy the selected backup into the volume, then run the restore utility against the same DATABASE_URL. The utility preserves a safety copy of the current database before replacing it. Never restore over a database that is actively being used by the bot.
+
 ## Semantic archive backfill
 
 After configuring `.env` with the Gemini API key and database URL, the existing text archive can be indexed with:
