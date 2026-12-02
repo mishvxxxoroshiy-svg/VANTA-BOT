@@ -60,7 +60,6 @@ class GeminiProvider:
 
         return GenerationResult(text=text, provider=self.name, model=self.model)
 
-
     async def embed(
         self,
         text: str,
