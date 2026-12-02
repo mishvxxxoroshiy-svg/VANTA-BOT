@@ -119,7 +119,7 @@ Never store bot tokens, model API keys, or other secrets in the database.
 1. Repository hygiene, configuration, package skeleton, and tests.
 2. Telegram bot startup and diagnostic commands.
 3. Provider-neutral model interface and Gemini adapter.
-4. Character core and prompt/context assembly.
+4. Character core and prompt/context assembly (initial implementation committed; persistence and integration remain).
 5. SQLite persistence and user isolation.
 6. Episodic memory and relationship summaries.
 7. Bounded scheduler and opt-in proactive messaging.
