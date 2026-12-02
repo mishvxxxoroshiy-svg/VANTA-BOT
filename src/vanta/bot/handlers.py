@@ -26,7 +26,9 @@ from vanta.memory.models import EpisodicMemory, MemoryActor
 from vanta.memory.repository import (
     load_open_commitments,
     save_memory,
+    save_memory_embedding,
     search_memories,
+    search_memories_semantic,
 )
 from vanta.models.base import LLMProvider, ModelProviderError
 from vanta.relationships.engine import RelationshipEngine
@@ -88,9 +90,21 @@ def create_router(
                 attachment_label += f"\nПодпись: {message.caption.strip()}"
             user_text = attachment_label
 
+        # Query embeddings are optional: if the provider does not support them or
+        # the API is unavailable, lexical archive retrieval remains available.
+        query_embedding = None
+        embed_method = getattr(provider, "embed", None) if provider is not None else None
+        if is_text_message and embed_method is not None:
+            try:
+                query_embedding = await embed_method(
+                    user_text[:2000],
+                    task_type="RETRIEVAL_QUERY",
+                )
+            except Exception:
+                logger.exception("Semantic query embedding failed for user_id=%s", user.id)
+
         # Persist every supported incoming Telegram message before model generation.
-        # History is read
-        # before the current turn is appended, so it cannot appear twice in context.
+        # History is read before the current turn is appended, so it cannot appear twice.
         async with database.sessions() as session:
             await ensure_user(
                 session,
@@ -120,6 +134,18 @@ def create_router(
                 terms=search_terms,
                 limit=6,
             )
+            semantic_memories = []
+            if query_embedding is not None:
+                try:
+                    semantic_memories = await search_memories_semantic(
+                        session,
+                        authenticated_telegram_user_id=user.id,
+                        query_vector=query_embedding,
+                        model=settings.gemini_embedding_model,
+                        limit=8,
+                    )
+                except Exception:
+                    logger.exception("Semantic memory search failed for user_id=%s", user.id)
             archived_messages = await search_user_messages(
                 session,
                 authenticated_telegram_user_id=user.id,
@@ -161,13 +187,18 @@ def create_router(
 
         memory_context = []
         seen_memory_ids = set()
-        for memory in [*open_commitments, *relevant_memories]:
+        semantic_scores = {memory.memory_id: score for memory, score in semantic_memories}
+        ordered_memories = [*open_commitments, *relevant_memories]
+        ordered_memories.extend(memory for memory, _score in semantic_memories)
+        for memory in ordered_memories:
             if memory.memory_id in seen_memory_ids:
                 continue
             seen_memory_ids.add(memory.memory_id)
+            score = semantic_scores.get(memory.memory_id)
+            score_note = f"; semantic_similarity={score:.3f}" if score is not None else ""
             memory_context.append(
                 f"[{memory.memory_kind}; actor={memory.actor}; status={memory.status}; "
-                f"confidence={memory.confidence}] {memory.event_summary} "
+                f"confidence={memory.confidence}{score_note}] {memory.event_summary} "
                 f"Доказательство: «{memory.evidence_text}»"
             )
 
@@ -252,8 +283,28 @@ def create_router(
                         for item in previous_messages[-6:]
                     ],
                 )
-                async with database.sessions() as session:
+                prepared_embeddings = []
+                if embed_method is not None:
                     for candidate in candidates:
+                        embedding_text = (
+                            f"Тип: {candidate.memory_kind.value}. "
+                            f"Событие: {candidate.event_summary}. "
+                            f"Дословное свидетельство: {candidate.evidence_text}"
+                        )
+                        try:
+                            vector = await embed_method(
+                                embedding_text,
+                                task_type="RETRIEVAL_DOCUMENT",
+                            )
+                            prepared_embeddings.append(vector)
+                        except Exception:
+                            logger.exception(
+                                "Could not embed extracted memory for user_id=%s", user.id
+                            )
+                            prepared_embeddings.append(None)
+
+                async with database.sessions() as session:
+                    for candidate_index, candidate in enumerate(candidates):
                         if (
                             candidate.actor is MemoryActor.USER
                             and candidate.evidence_text in user_text
@@ -271,7 +322,7 @@ def create_router(
                         else:
                             continue
 
-                        await save_memory(
+                        saved_memory = await save_memory(
                             session,
                             EpisodicMemory(
                                 telegram_user_id=user.id,
@@ -286,6 +337,20 @@ def create_router(
                             ),
                             authenticated_telegram_user_id=user.id,
                         )
+                        vector = (
+                            prepared_embeddings[candidate_index]
+                            if candidate_index < len(prepared_embeddings)
+                            else None
+                        )
+                        if vector is not None:
+                            await save_memory_embedding(
+                                session,
+                                authenticated_telegram_user_id=user.id,
+                                memory_id=saved_memory.memory_id,
+                                vector=vector,
+                                provider=getattr(provider, "name", "unknown"),
+                                model=settings.gemini_embedding_model,
+                            )
                     await session.commit()
             except Exception:
                 logger.exception("Could not extract or persist episodic memories for user_id=%s", user.id)
