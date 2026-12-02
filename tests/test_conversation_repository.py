@@ -200,3 +200,67 @@ async def test_replayed_telegram_update_does_not_duplicate_a_message(database):
             telegram_chat_id=9001,
         )
     assert len(history) == 1
+
+
+@pytest.mark.asyncio
+async def test_archive_search_spans_users_own_chats_but_never_another_user(database):
+    from vanta.infrastructure.repositories import search_user_messages
+
+    async with database.sessions() as session:
+        first_chat = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        second_chat = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=-500,
+            chat_type="group",
+        )
+        other_user_chat = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=202,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=first_chat.id,
+            role="user",
+            content="Мы обсуждали старое расследование.",
+        )
+        await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=second_chat.id,
+            role="assistant",
+            content="Я помню наше расследование.",
+        )
+        await append_message(
+            session,
+            authenticated_telegram_user_id=202,
+            conversation_id=other_user_chat.id,
+            role="user",
+            content="Чужое расследование и личная история.",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        own_archive = await search_user_messages(
+            session,
+            authenticated_telegram_user_id=101,
+            terms=["расследование"],
+        )
+        other_archive = await search_user_messages(
+            session,
+            authenticated_telegram_user_id=202,
+            terms=["расследование"],
+        )
+
+    assert len(own_archive) == 2
+    assert all("Чужое" not in item.content for item in own_archive)
+    assert len(other_archive) == 1
+    assert "Чужое" in other_archive[0].content
