@@ -46,6 +46,14 @@ Gemini is currently the only configured provider. The generation model is config
 
 The bot responds to /start and /help, handles ordinary text messages through Gemini when GEMINI_API_KEY is configured, records non-text Telegram attachments as events, and stores evidence-linked episodic memories extracted from successful text exchanges. Archive and memory retrieval are scoped to the authenticated Telegram user. Extracted episodic memories and archived messages can be retrieved through semantic vector similarity as well as lexical matches; when embeddings are unavailable, lexical retrieval remains active.
 
+## Semantic archive backfill
+
+After configuring `.env` with the Gemini API key and database URL, the existing text archive can be indexed with:
+
+       python -m vanta.memory.index_archive
+
+The command processes messages in small pages, saves each successful vector immediately, and can be safely run again after interruption. Already indexed messages are skipped. It sends stored message text to the configured embedding model and may incur API usage; run it only when you want semantic search across the historical archive. New messages are indexed incrementally while the bot runs.
+
 ## Configuration
 
 See .env.example for the available environment variables. Proactive messages are disabled by default.
