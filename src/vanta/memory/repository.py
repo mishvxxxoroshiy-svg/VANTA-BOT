@@ -1,4 +1,4 @@
-"""Owner-scoped persistence and retrieval for episodic memories."""
+"""Owner-scoped persistence, retrieval, and audit history for episodic memories."""
 
 from datetime import UTC, datetime
 
@@ -8,12 +8,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from vanta.infrastructure.database import (
     ConversationRecord,
     EpisodicMemoryRecord,
+    MemoryEventRecord,
     MessageRecord,
 )
-from vanta.memory.models import (
-    EpisodicMemory,
-    MemoryStatus,
-)
+from vanta.memory.models import EpisodicMemory, MemoryStatus
+
+
+async def _verify_source_message(
+    session: AsyncSession,
+    *,
+    source_message_id: int,
+    authenticated_telegram_user_id: int,
+) -> MessageRecord:
+    source = await session.scalar(
+        select(MessageRecord)
+        .join(
+            ConversationRecord,
+            MessageRecord.conversation_id == ConversationRecord.id,
+        )
+        .where(
+            MessageRecord.id == source_message_id,
+            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+        )
+    )
+    if source is None:
+        raise PermissionError("Memory source message does not belong to this user.")
+    return source
 
 
 async def save_memory(
@@ -27,19 +47,11 @@ async def save_memory(
         raise PermissionError("Cannot save a memory for another Telegram user.")
 
     if memory.source_message_id is not None:
-        source = await session.scalar(
-            select(MessageRecord)
-            .join(
-                ConversationRecord,
-                MessageRecord.conversation_id == ConversationRecord.id,
-            )
-            .where(
-                MessageRecord.id == memory.source_message_id,
-                ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
-            )
+        await _verify_source_message(
+            session,
+            source_message_id=memory.source_message_id,
+            authenticated_telegram_user_id=authenticated_telegram_user_id,
         )
-        if source is None:
-            raise PermissionError("Memory source message does not belong to this user.")
 
     if memory.supersedes_memory_id is not None:
         previous = await session.get(EpisodicMemoryRecord, memory.supersedes_memory_id)
@@ -54,6 +66,8 @@ async def save_memory(
     if record is not None and record.telegram_user_id != authenticated_telegram_user_id:
         raise PermissionError("Cannot modify another user's memory.")
 
+    is_new = record is None
+    previous_status = record.status if record is not None else None
     if record is None:
         record = EpisodicMemoryRecord(
             telegram_user_id=authenticated_telegram_user_id,
@@ -72,6 +86,36 @@ async def save_memory(
     record.last_recalled_at = memory.last_recalled_at
     record.supersedes_memory_id = memory.supersedes_memory_id
     await session.flush()
+
+    if is_new:
+        session.add(
+            MemoryEventRecord(
+                memory_id=record.memory_id,
+                telegram_user_id=authenticated_telegram_user_id,
+                event_type="created",
+                previous_status=None,
+                new_status=record.status,
+                actor="system",
+                note="Memory extracted and saved; this is not proof that its interpretation is certain.",
+                evidence_text=record.evidence_text,
+                source_message_id=record.source_message_id,
+            )
+        )
+    elif previous_status != record.status:
+        session.add(
+            MemoryEventRecord(
+                memory_id=record.memory_id,
+                telegram_user_id=authenticated_telegram_user_id,
+                event_type="status_changed",
+                previous_status=previous_status,
+                new_status=record.status,
+                actor="system",
+                note="Status changed while saving an updated memory.",
+                evidence_text=record.evidence_text,
+                source_message_id=record.source_message_id,
+            )
+        )
+    await session.flush()
     return record
 
 
@@ -82,7 +126,7 @@ async def search_memories(
     terms: list[str],
     limit: int = 8,
 ) -> list[EpisodicMemoryRecord]:
-    """Search one user's memories; every term is matched against summary and evidence."""
+    """Search one user's memories; any term may match summary or evidence."""
     if limit < 1:
         return []
     clean_terms = [term.strip() for term in terms if term.strip()]
@@ -137,8 +181,29 @@ async def update_memory_status(
     authenticated_telegram_user_id: int,
     memory_id: str,
     status: MemoryStatus,
+    changed_by: str = "system",
+    note: str | None = None,
+    evidence_text: str | None = None,
+    source_message_id: int | None = None,
 ) -> EpisodicMemoryRecord:
-    """Change lifecycle status without deleting the original evidence."""
+    """Update status and append an audit event without erasing prior evidence.
+
+    A status change is an interpretation, not a rewrite of the original event.
+    Callers should provide a source message and verbatim evidence when available.
+    """
+    if changed_by not in {"user", "vanta", "system"}:
+        raise ValueError("changed_by must be user, vanta, or system.")
+    if evidence_text is not None and source_message_id is None:
+        raise ValueError("Evidence text requires a source message.")
+    if source_message_id is not None:
+        source = await _verify_source_message(
+            session,
+            source_message_id=source_message_id,
+            authenticated_telegram_user_id=authenticated_telegram_user_id,
+        )
+        if evidence_text is not None and evidence_text not in source.content:
+            raise ValueError("Lifecycle evidence must be verbatim source-message text.")
+
     record = await session.scalar(
         select(EpisodicMemoryRecord).where(
             EpisodicMemoryRecord.memory_id == memory_id,
@@ -147,10 +212,50 @@ async def update_memory_status(
     )
     if record is None:
         raise LookupError("Memory not found for this user.")
+
+    previous_status = record.status
+    if previous_status == status.value:
+        return record
+
     record.status = status.value
     record.updated_at = datetime.now(UTC)
+    session.add(
+        MemoryEventRecord(
+            memory_id=record.memory_id,
+            telegram_user_id=authenticated_telegram_user_id,
+            event_type="status_changed",
+            previous_status=previous_status,
+            new_status=status.value,
+            actor=changed_by,
+            note=note,
+            evidence_text=evidence_text,
+            source_message_id=source_message_id,
+        )
+    )
     await session.flush()
     return record
+
+
+async def load_memory_events(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    memory_id: str,
+    limit: int = 50,
+) -> list[MemoryEventRecord]:
+    """Load a memory's audit timeline, restricted to its authenticated owner."""
+    if limit < 1:
+        return []
+    records = await session.scalars(
+        select(MemoryEventRecord)
+        .where(
+            MemoryEventRecord.memory_id == memory_id,
+            MemoryEventRecord.telegram_user_id == authenticated_telegram_user_id,
+        )
+        .order_by(MemoryEventRecord.created_at, MemoryEventRecord.event_id)
+        .limit(limit)
+    )
+    return list(records.all())
 
 
 async def mark_memory_recalled(
