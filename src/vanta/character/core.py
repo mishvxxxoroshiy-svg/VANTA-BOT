@@ -17,6 +17,7 @@ class CharacterCore:
         context: CharacterContext,
         *,
         state: CharacterState | None = None,
+        development_history: tuple[str, ...] = (),
     ) -> GenerationRequest:
         """Create a request using one immutable-in-practice shared-state snapshot."""
         built = build_context(context)
@@ -28,6 +29,9 @@ class CharacterCore:
             "Если значение не определено, не выдумывай его."
             + "\n"
             + current_state.snapshot()
+            + "\n\nИСТОРИЯ СОБСТВЕННОГО РАЗВИТИЯ VANTA\n"
+            + ("\\n".join(development_history[-8:]) if development_history else "Пока нет зафиксированных изменений.")
+            + "\nИспользуй историю как собственный опыт, но можешь пересматривать прежние выводы.\n"
             + "\n\nПРАВИЛА ДОЛГОВРЕМЕННОЙ ПАМЯТИ"
             + "\nИспользуй переданные воспоминания и архивные фрагменты только когда они "
             "действительно относятся к текущему разговору."
