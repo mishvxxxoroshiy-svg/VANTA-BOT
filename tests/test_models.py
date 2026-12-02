@@ -25,6 +25,7 @@ class FakeGeminiClient:
         self.response_text = response_text
         self.error = error
         self.closed = False
+        self.last_generation_kwargs = None
         self.aio = SimpleNamespace(
             models=SimpleNamespace(
                 generate_content=self.generate_content,
@@ -34,6 +35,7 @@ class FakeGeminiClient:
         )
 
     async def generate_content(self, **kwargs):
+        self.last_generation_kwargs = kwargs
         if self.error:
             raise self.error
         return SimpleNamespace(text=self.response_text)
@@ -78,6 +80,10 @@ async def test_gemini_adapter_normalizes_response() -> None:
     assert result.text == "Привет от Gemini"
     assert result.provider == "gemini"
     assert result.model == "gemini-3.8-flash"
+    assert (
+        client.last_generation_kwargs["config"].thinking_config.thinking_level
+        == "LOW"
+    )
     await provider.close()
     assert client.closed is True
 
