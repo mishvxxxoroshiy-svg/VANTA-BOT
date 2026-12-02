@@ -451,7 +451,7 @@ def create_router(
                 may_contribute = await character_contribution_enabled(
                     session, telegram_user_id=user.id
                 )
-            if may_contribute:
+            if may_contribute and provider is not None and model_generated and is_text_message:
                 result = await DevelopmentEngine().reflect(
                     provider,
                     user_message=user_text,
