@@ -163,3 +163,40 @@ async def test_recent_history_limit_returns_latest_messages(database):
         "message-3",
         "message-4",
     ]
+
+
+@pytest.mark.asyncio
+async def test_replayed_telegram_update_does_not_duplicate_a_message(database):
+    async with database.sessions() as session:
+        conversation = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        first = await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=conversation.id,
+            role="user",
+            content="same Telegram update",
+            telegram_message_id=77,
+        )
+        replay = await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=conversation.id,
+            role="user",
+            content="same Telegram update",
+            telegram_message_id=77,
+        )
+        await session.commit()
+
+    assert first.id == replay.id
+    async with database.sessions() as session:
+        history = await load_recent_messages(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+        )
+    assert len(history) == 1
