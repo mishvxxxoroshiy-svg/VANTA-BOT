@@ -204,6 +204,40 @@ class EpisodicMemoryRecord(Base):
     )
 
 
+class MemoryEventRecord(Base):
+    """Append-only audit event for an episodic memory's lifecycle."""
+
+    __tablename__ = "memory_events"
+    __table_args__ = (
+        Index("ix_memory_events_owner_created", "telegram_user_id", "created_at"),
+        Index("ix_memory_events_memory_created", "memory_id", "created_at"),
+    )
+
+    event_id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    memory_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("episodic_memories.memory_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    telegram_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    previous_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    actor: Mapped[str] = mapped_column(String(16), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_message_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class CharacterStateRecord(Base):
     __tablename__ = "character_state"
 
