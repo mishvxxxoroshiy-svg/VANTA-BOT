@@ -49,6 +49,7 @@ def format_growth_report(state: CharacterState, events: Sequence[object]) -> str
             date_label = created_at.strftime("%d.%m.%Y") if created_at else ""
             label = {
                 "adopt_interest": "приняла интерес",
+                "dormant_interest": "отложила прежний интерес",
                 "defer": "оставила вопрос открытым",
                 "reject": "отклонила идею",
                 "reflect": "зафиксировала размышление",
