@@ -1,6 +1,6 @@
 """User-scoped persistence repositories for conversations and relationships."""
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.infrastructure.database import (
@@ -144,6 +144,42 @@ async def load_recent_messages(
         )
     ).all()
     return list(reversed(records))
+
+
+
+async def search_user_messages(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    terms: list[str],
+    limit: int = 8,
+) -> list[MessageRecord]:
+    """Search the user's complete archive across chats without crossing user boundaries."""
+    if limit < 1:
+        return []
+    clean_terms = [term.strip() for term in terms if term.strip()]
+    if not clean_terms:
+        return []
+
+    matching_terms = []
+    for term in clean_terms:
+        pattern = f"%{term}%"
+        matching_terms.append(MessageRecord.content.ilike(pattern))
+
+    records = await session.scalars(
+        select(MessageRecord)
+        .join(
+            ConversationRecord,
+            MessageRecord.conversation_id == ConversationRecord.id,
+        )
+        .where(
+            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
+            or_(*matching_terms),
+        )
+        .order_by(MessageRecord.id.desc())
+        .limit(limit)
+    )
+    return list(reversed(records.all()))
 
 
 async def load_relationship_profile(
