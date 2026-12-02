@@ -8,7 +8,7 @@ VANTA is a fictional character experience powered by AI models and software. The
 
 Early implementation stage. Product vision and system architecture are documented. The repository includes Python package scaffolding, validated environment configuration, Telegram /start and /help handlers, a configurable user allowlist, a provider-neutral model contract, and the first Gemini adapter.
 
-The Gemini adapter is implemented but has not yet been verified with a live API key. The first Character Core layer is implemented: stable identity instructions, a separate versioned dynamic state, and bounded per-turn context assembly. An initial Relationship Engine domain layer is also implemented: per-user relationship episodes, separate observed behavior and VANTA interpretations, revisable interpretations, and ownership checks. It deliberately has no numeric trust score; apologies do not automatically erase conflicts. These components are not yet connected to Telegram message handling or persistent storage. Tests are present but have not yet been executed in this environment.
+The Gemini adapter is implemented but has not yet been verified with a live API key. The first Character Core layer is implemented: stable identity instructions, a separate versioned dynamic state, and bounded per-turn context assembly. An initial Relationship Engine domain layer is also implemented: per-user relationship episodes, separate observed behavior and VANTA interpretations, revisable interpretations, and ownership checks. It deliberately has no numeric trust score; apologies do not automatically erase conflicts. An initial async SQLite layer now creates the core tables at application startup, and relationship profiles/episodes can be persisted and loaded with per-user ownership checks. The Telegram message flow does not yet use these repositories. The schema currently bootstraps with SQLAlchemy create_all; formal migrations, backup/restore, and production hardening remain future work. Tests are present but have not yet been executed in this environment.
 
 ## Technology
 
@@ -16,7 +16,7 @@ The Gemini adapter is implemented but has not yet been verified with a live API 
 - aiogram 3
 - Pydantic Settings
 - Official Google Gen AI Python SDK (google-genai)
-- SQLite planned for initial persistence
+- SQLite with SQLAlchemy async persistence
 
 ## Model layer
 
