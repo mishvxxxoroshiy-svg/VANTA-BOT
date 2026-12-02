@@ -224,3 +224,23 @@ def test_development_proposal_rejects_personal_story_and_quotation():
             reflection="Моя подруга сказала: «я боюсь»",
             confidence=0.9,
         )
+
+
+
+def test_vanta_can_let_an_old_interest_go_dormant_without_erasing_it():
+    state = CharacterState(
+        active_interests=["астрономия", "морская биология"],
+        dormant_interests=["история музыки"],
+    )
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.DORMANT_INTEREST,
+        interest="астрономия",
+        confidence=0.9,
+    )
+
+    result = DevelopmentEngine().apply(proposal, state)
+
+    assert result.changed is True
+    assert result.state.active_interests == ["морская биология"]
+    assert result.state.dormant_interests == ["история музыки", "астрономия"]
+    assert result.proposal.decision is DevelopmentDecision.DORMANT_INTEREST
