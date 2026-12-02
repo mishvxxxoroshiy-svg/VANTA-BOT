@@ -1,0 +1,165 @@
+"""Tests for user-isolated Telegram message history."""
+
+import pytest
+
+from vanta.infrastructure.database import create_database
+from vanta.infrastructure.repositories import (
+    append_message,
+    ensure_user,
+    get_or_create_conversation,
+    load_recent_messages,
+)
+
+
+@pytest.fixture
+async def database(tmp_path):
+    db = create_database(f"sqlite+aiosqlite:///{tmp_path / 'history.db'}")
+    await db.initialize()
+    yield db
+    await db.close()
+
+
+@pytest.mark.asyncio
+async def test_messages_round_trip_in_chronological_order(database):
+    async with database.sessions() as session:
+        conversation = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=conversation.id,
+            role="user",
+            content="Привет",
+            telegram_message_id=1,
+        )
+        await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=conversation.id,
+            role="assistant",
+            content="Привет. Кто ты?",
+            telegram_message_id=2,
+        )
+        await session.commit()
+
+    # A new session simulates loading history after an application restart.
+    async with database.sessions() as session:
+        restored = await load_recent_messages(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            limit=12,
+        )
+
+    assert [(item.role, item.content) for item in restored] == [
+        ("user", "Привет"),
+        ("assistant", "Привет. Кто ты?"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_history_is_isolated_between_users_in_same_group(database):
+    async with database.sessions() as session:
+        first = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=-500,
+            chat_type="group",
+        )
+        second = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=202,
+            telegram_chat_id=-500,
+            chat_type="group",
+        )
+        await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=first.id,
+            role="user",
+            content="private to 101",
+        )
+        await append_message(
+            session,
+            authenticated_telegram_user_id=202,
+            conversation_id=second.id,
+            role="user",
+            content="private to 202",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        first_history = await load_recent_messages(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=-500,
+        )
+        second_history = await load_recent_messages(
+            session,
+            authenticated_telegram_user_id=202,
+            telegram_chat_id=-500,
+        )
+
+    assert [item.content for item in first_history] == ["private to 101"]
+    assert [item.content for item in second_history] == ["private to 202"]
+
+
+@pytest.mark.asyncio
+async def test_repository_rejects_writing_to_another_users_conversation(database):
+    async with database.sessions() as session:
+        await ensure_user(session, 101)
+        conversation = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        with pytest.raises(PermissionError):
+            await append_message(
+                session,
+                authenticated_telegram_user_id=202,
+                conversation_id=conversation.id,
+                role="assistant",
+                content="must not be stored",
+            )
+
+
+@pytest.mark.asyncio
+async def test_recent_history_limit_returns_latest_messages(database):
+    async with database.sessions() as session:
+        conversation = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            chat_type="private",
+        )
+        for number in range(5):
+            await append_message(
+                session,
+                authenticated_telegram_user_id=101,
+                conversation_id=conversation.id,
+                role="user",
+                content=f"message-{number}",
+            )
+        await session.commit()
+
+    async with database.sessions() as session:
+        history = await load_recent_messages(
+            session,
+            authenticated_telegram_user_id=101,
+            telegram_chat_id=9001,
+            limit=3,
+        )
+
+    assert [item.content for item in history] == [
+        "message-2",
+        "message-3",
+        "message-4",
+    ]
