@@ -1,0 +1,107 @@
+"""Tests for VANTA's privacy-aware autonomous development cycle."""
+
+import pytest
+from pydantic import ValidationError
+
+from vanta.character.development import (
+    DevelopmentDecision,
+    DevelopmentEngine,
+    DevelopmentProposal,
+)
+from vanta.character.state import CharacterState
+from vanta.infrastructure.database import create_database
+from vanta.infrastructure.repositories import (
+    character_contribution_enabled,
+    set_character_contribution,
+)
+
+
+def test_high_confidence_interest_is_added_to_shared_character_state():
+    state = CharacterState(active_interests=["астрономия"])
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.ADOPT_INTEREST,
+        interest="морская биология",
+        rationale="Тема вызвала устойчивое любопытство.",
+        confidence=0.91,
+    )
+
+    result = DevelopmentEngine().apply(proposal, state)
+
+    assert result.changed is True
+    assert result.state.active_interests == ["астрономия", "морская биология"]
+    assert result.proposal.decision is DevelopmentDecision.ADOPT_INTEREST
+
+
+def test_low_confidence_proposal_does_not_change_personality():
+    state = CharacterState(active_interests=["астрономия"])
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.ADOPT_INTEREST,
+        interest="нейробиология",
+        confidence=0.4,
+    )
+
+    result = DevelopmentEngine().apply(proposal, state)
+
+    assert result.changed is False
+    assert result.state == state
+    assert result.proposal.decision is DevelopmentDecision.NO_CHANGE
+
+
+def test_vanta_can_defer_a_topic_without_adopting_it_as_an_interest():
+    state = CharacterState()
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.DEFER,
+        interest="этика искусственного интеллекта",
+        confidence=0.88,
+    )
+
+    result = DevelopmentEngine().apply(proposal, state)
+
+    assert result.changed is True
+    assert result.state.active_interests == []
+    assert result.state.unfinished_threads == ["этика искусственного интеллекта"]
+
+
+def test_development_proposal_rejects_contact_details():
+    with pytest.raises(ValidationError):
+        DevelopmentProposal(
+            decision=DevelopmentDecision.REFLECT,
+            reflection="Написать на test@example.com",
+            confidence=0.9,
+        )
+
+
+@pytest.fixture
+async def database(tmp_path):
+    db = create_database(f"sqlite+aiosqlite:///{tmp_path / 'contribution.db'}")
+    await db.initialize()
+    yield db
+    await db.close()
+
+
+@pytest.mark.asyncio
+async def test_shared_learning_is_disabled_until_explicit_opt_in(database):
+    async with database.sessions() as session:
+        assert await character_contribution_enabled(
+            session, telegram_user_id=1001
+        ) is False
+
+    async with database.sessions() as session:
+        await set_character_contribution(
+            session, telegram_user_id=1001, enabled=True
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        assert await character_contribution_enabled(
+            session, telegram_user_id=1001
+        ) is True
+        await set_character_contribution(
+            session, telegram_user_id=1001, enabled=False
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        assert await character_contribution_enabled(
+            session, telegram_user_id=1001
+        ) is False
