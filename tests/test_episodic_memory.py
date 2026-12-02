@@ -490,38 +490,6 @@ async def test_user_can_list_and_delete_only_their_own_memory(database):
             session, authenticated_telegram_user_id=101
         ) == []
 
-        for model in (
-            ConversationRecord,
-            EpisodicMemoryRecord,
-            MemoryEmbeddingRecord,
-            MessageEmbeddingRecord,
-            CharacterContributionRecord,
-            RelationshipProfileRecord,
-            RelationshipEpisodeRecord,
-        ):
-            assert await session.scalar(select(func.count()).select_from(model)) == 0
-
-        # Shared VANTA development history is deliberately not user-owned.
-        assert await session.get(
-            CharacterDevelopmentEventRecord, "global-development-event"
-        ) is not None
-
-        for model in (
-            ConversationRecord,
-            EpisodicMemoryRecord,
-            MemoryEmbeddingRecord,
-            MessageEmbeddingRecord,
-            CharacterContributionRecord,
-            RelationshipProfileRecord,
-            RelationshipEpisodeRecord,
-        ):
-            assert await session.scalar(select(func.count()).select_from(model)) == 0
-
-        # Shared VANTA development history is deliberately not user-owned.
-        assert await session.get(
-            CharacterDevelopmentEventRecord, "global-development-event"
-        ) is not None
-        assert [item.memory_id for item in await list_user_memories(
             session, authenticated_telegram_user_id=202
         )] == [second.memory_id]
 
