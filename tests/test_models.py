@@ -1,8 +1,11 @@
-"""Tests for the provider-neutral model layer."""
+"""Tests for the provider-neutral model layer and Gemini adapter."""
+
+from types import SimpleNamespace
 
 import pytest
 
-from vanta.models.base import GenerationRequest, GenerationResult, LLMProvider
+from vanta.models.base import GenerationRequest, GenerationResult, LLMProvider, ModelProviderError
+from vanta.models.gemini import GeminiProvider
 
 
 class FakeProvider:
@@ -15,6 +18,25 @@ class FakeProvider:
 
     async def close(self) -> None:
         return None
+
+
+class FakeGeminiClient:
+    def __init__(self, response_text: str = "Gemini response", error: Exception | None = None):
+        self.response_text = response_text
+        self.error = error
+        self.closed = False
+        self.aio = SimpleNamespace(
+            models=SimpleNamespace(generate_content=self.generate_content),
+            aclose=self.aclose,
+        )
+
+    async def generate_content(self, **kwargs):
+        if self.error:
+            raise self.error
+        return SimpleNamespace(text=self.response_text)
+
+    async def aclose(self):
+        self.closed = True
 
 
 @pytest.mark.asyncio
@@ -34,3 +56,34 @@ def test_generation_request_has_safe_defaults() -> None:
     assert request.system_instruction is None
     assert request.temperature == 0.8
     assert request.max_output_tokens == 1024
+
+
+@pytest.mark.asyncio
+async def test_gemini_adapter_normalizes_response() -> None:
+    client = FakeGeminiClient(response_text="  Привет от Gemini  ")
+    provider = GeminiProvider(api_key="", client=client)
+
+    result = await provider.generate(GenerationRequest(prompt="Привет"))
+
+    assert result.text == "Привет от Gemini"
+    assert result.provider == "gemini"
+    assert result.model == "gemini-3.8-flash"
+    await provider.close()
+    assert client.closed is True
+
+
+@pytest.mark.asyncio
+async def test_gemini_adapter_wraps_provider_errors() -> None:
+    client = FakeGeminiClient(error=RuntimeError("private provider detail"))
+    provider = GeminiProvider(api_key="", client=client)
+
+    with pytest.raises(ModelProviderError, match="Gemini generation request failed"):
+        await provider.generate(GenerationRequest(prompt="Hello"))
+
+
+@pytest.mark.asyncio
+async def test_gemini_adapter_rejects_empty_response() -> None:
+    provider = GeminiProvider(api_key="", client=FakeGeminiClient(response_text="   "))
+
+    with pytest.raises(ModelProviderError, match="empty text response"):
+        await provider.generate(GenerationRequest(prompt="Hello"))
