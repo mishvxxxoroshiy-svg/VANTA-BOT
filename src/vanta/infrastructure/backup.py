@@ -1,6 +1,7 @@
 """Consistent SQLite backup and restore helpers using SQLite's online backup API."""
 
 import argparse
+from contextlib import closing
 import os
 import sqlite3
 from datetime import UTC, datetime
@@ -37,8 +38,11 @@ def backup_sqlite_database(source_path: Path, destination_path: Path) -> Path:
         temporary_path.unlink()
 
     try:
-        with sqlite3.connect(source_path) as source, sqlite3.connect(temporary_path) as target:
+        with closing(sqlite3.connect(source_path)) as source, closing(
+            sqlite3.connect(temporary_path)
+        ) as target:
             source.backup(target)
+            target.commit()
             _check_integrity(target)
         os.chmod(temporary_path, 0o600)
         os.replace(temporary_path, destination_path)
@@ -67,9 +71,12 @@ def restore_sqlite_database(backup_path: Path, target_path: Path) -> Path | None
     if temporary_path.exists():
         temporary_path.unlink()
     try:
-        with sqlite3.connect(backup_path) as source, sqlite3.connect(temporary_path) as target:
+        with closing(sqlite3.connect(backup_path)) as source, closing(
+            sqlite3.connect(temporary_path)
+        ) as target:
             _check_integrity(source)
             source.backup(target)
+            target.commit()
             _check_integrity(target)
         os.chmod(temporary_path, 0o600)
         os.replace(temporary_path, target_path)
