@@ -188,6 +188,12 @@ class DevelopmentEngine:
             ):
                 decision = DevelopmentDecision.UPDATE_STATE
 
+        changed = bool(updates)
+        if changed:
+            updates["updated_at"] = utc_now()
+            next_state = state.model_copy(update=updates)
+        else:
+            next_state = state
 
         normalized_proposal = proposal.model_copy(update={"decision": decision})
         return DevelopmentResult(
