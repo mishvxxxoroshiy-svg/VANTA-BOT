@@ -99,3 +99,25 @@ async def test_relationship_episode_rejects_foreign_or_nonverbatim_evidence(data
             await save_relationship_profile(
                 session, profile, authenticated_telegram_user_id=202
             )
+
+
+@pytest.mark.asyncio
+async def test_relationship_episode_rejects_nonverbatim_source_quote(database):
+    source_id = await source_message(database, 101, "Мне было неприятно.")
+    profile = RelationshipEngine().create_profile("101")
+    profile = RelationshipEngine().record_episode(
+        profile,
+        telegram_user_id="101",
+        signal=RelationshipSignal.CONFLICT,
+        event_description="Произошёл конфликт.",
+        evidence_text="Мне было очень неприятно.",
+        evidence_actor="user",
+        source_message_id=source_id,
+    )
+
+    async with database.sessions() as session:
+        with pytest.raises(ValueError):
+            await save_relationship_profile(
+                session, profile, authenticated_telegram_user_id=101
+            )
+        await session.rollback()
