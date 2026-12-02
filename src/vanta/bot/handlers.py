@@ -27,8 +27,10 @@ from vanta.memory.repository import (
     load_open_commitments,
     save_memory,
     save_memory_embedding,
+    save_message_embedding,
     search_memories,
     search_memories_semantic,
+    search_messages_semantic,
 )
 from vanta.models.base import LLMProvider, ModelProviderError
 from vanta.relationships.engine import RelationshipEngine
@@ -124,6 +126,7 @@ def create_router(
                 limit=6,
             )
             semantic_memories = []
+        semantic_archive_messages = []
             archived_messages = await search_user_messages(
                 session,
                 authenticated_telegram_user_id=user.id,
@@ -169,6 +172,29 @@ def create_router(
                         model=settings.gemini_embedding_model,
                         limit=8,
                     )
+                    semantic_archive_messages = await search_messages_semantic(
+                        session,
+                        authenticated_telegram_user_id=user.id,
+                        query_vector=query_embedding,
+                        model=settings.gemini_embedding_model,
+                        limit=8,
+                    )
+                # Index the newly received message after retrieval, so it cannot
+                # immediately retrieve itself as an archived match.
+                document_embedding = await embed_method(
+                    f"Роль: user. Сообщение: {user_text[:4000]}",
+                    task_type="RETRIEVAL_DOCUMENT",
+                )
+                async with database.sessions() as session:
+                    await save_message_embedding(
+                        session,
+                        authenticated_telegram_user_id=user.id,
+                        message_id=user_message_record.id,
+                        vector=document_embedding,
+                        provider=getattr(provider, "name", "unknown"),
+                        model=settings.gemini_embedding_model,
+                    )
+                    await session.commit()
             except Exception:
                 logger.exception("Semantic memory recall failed for user_id=%s", user.id)
 
@@ -199,11 +225,19 @@ def create_router(
             )
 
         recent_ids = {item.id for item in previous_messages}
+        archived_ids = set()
         for archived in archived_messages:
             if archived.id not in recent_ids:
+                archived_ids.add(archived.id)
                 memory_context.append(
                     f"[Фрагмент более раннего чата; роль={archived.role}] "
                     f"{archived.content[:1200]}"
+                )
+        for archived, similarity in semantic_archive_messages:
+            if archived.id not in recent_ids and archived.id not in archived_ids:
+                memory_context.append(
+                    f"[Семантически найденный фрагмент архива; роль={archived.role}; "
+                    f"similarity={similarity:.3f}] {archived.content[:1200]}"
                 )
 
         model_generated = False
@@ -267,6 +301,25 @@ def create_router(
         except Exception:
             logger.exception("Could not persist VANTA reply for user_id=%s", user.id)
             return
+
+        if embed_method is not None and is_text_message:
+            try:
+                reply_embedding = await embed_method(
+                    f"Роль: assistant. Сообщение: {reply_text[:4000]}",
+                    task_type="RETRIEVAL_DOCUMENT",
+                )
+                async with database.sessions() as session:
+                    await save_message_embedding(
+                        session,
+                        authenticated_telegram_user_id=user.id,
+                        message_id=assistant_message_record.id,
+                        vector=reply_embedding,
+                        provider=getattr(provider, "name", "unknown"),
+                        model=settings.gemini_embedding_model,
+                    )
+                    await session.commit()
+            except Exception:
+                logger.exception("Could not index VANTA reply for user_id=%s", user.id)
 
         if provider is not None and is_text_message and model_generated:
             try:
