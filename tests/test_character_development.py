@@ -14,10 +14,10 @@ from vanta.character.state import CharacterState
 from vanta.infrastructure.database import create_database
 from vanta.infrastructure.repositories import (
     append_character_development_event,
-    load_character_state,
-    save_character_state,
     character_contribution_enabled,
     load_character_development_history,
+    load_character_state,
+    save_character_state,
     set_character_contribution,
 )
 from vanta.models.base import GenerationResult
