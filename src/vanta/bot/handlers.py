@@ -458,23 +458,27 @@ def create_router(
                     assistant_message=reply_text,
                     state=global_character_state,
                 )
-                if result.changed:
+                if result.changed or result.proposal.decision.value == "reject":
                     async with database.sessions() as session:
-                        saved_state = await save_character_state(
-                            session,
-                            result.state,
-                            expected_version=global_character_state.version,
-                        )
+                        if result.changed:
+                            saved_state = await save_character_state(
+                                session,
+                                result.state,
+                                expected_version=global_character_state.version,
+                            )
+                            state_version = saved_state.version
+                        else:
+                            state_version = global_character_state.version
                         summary = (
                             result.proposal.interest
                             or result.proposal.reflection
-                            or "VANTA изменила внутреннее состояние."
+                            or "VANTA решила не принимать предложенную идею."
                         )
                         await append_character_development_event(
                             session,
                             decision=result.proposal.decision.value,
                             summary=summary,
-                            state_version=saved_state.version,
+                            state_version=state_version,
                         )
                         await session.commit()
         except Exception:
