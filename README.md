@@ -6,9 +6,9 @@ VANTA is a fictional character experience powered by AI models and software. The
 
 ## Project status
 
-Early implementation stage. Product vision and system architecture are documented. The repository includes Python package scaffolding, validated environment configuration, Telegram /start and /help handlers, a configurable user allowlist, a provider-neutral model contract, and the first Gemini adapter.
+Early implementation stage. Product vision and system architecture are documented. The repository includes Python package scaffolding, validated environment configuration, Telegram command and text handlers, a configurable user allowlist, a provider-neutral model contract, and a Gemini adapter.
 
-The Gemini adapter is implemented but has not yet been verified with a live API key. The first Character Core layer is implemented: stable identity instructions, a separate versioned dynamic state, and bounded per-turn context assembly. An initial Relationship Engine domain layer is also implemented: per-user relationship episodes, separate observed behavior and VANTA interpretations, revisable interpretations, and ownership checks. It deliberately has no numeric trust score; apologies do not automatically erase conflicts. An initial async SQLite layer now creates the core tables at application startup. Conversations are isolated by Telegram user even inside the same group chat, and relationship profiles/episodes can be persisted and loaded with authenticated owner checks. The Telegram message flow does not yet use these repositories. The schema currently bootstraps with SQLAlchemy create_all; formal migrations, backup/restore, and production hardening remain future work. Tests are present but have not yet been executed in this environment.
+The Gemini adapter is implemented but has not yet been verified with a live API key. The first Character Core layer is implemented: stable identity instructions, a separate versioned dynamic state, and bounded per-turn context assembly. An initial Relationship Engine domain layer is also implemented: per-user relationship episodes, separate observed behavior and VANTA interpretations, revisable interpretations, and ownership checks. It deliberately has no numeric trust score; apologies do not automatically erase conflicts. An initial async SQLite layer now creates the core tables at application startup. Conversations are isolated by Telegram user even inside the same group chat, and relationship profiles/episodes can be persisted and loaded with authenticated owner checks. The Telegram text flow now persists each accepted incoming text message before generation and stores the assistant reply after Telegram accepts it for delivery. On each turn, the bot reloads the latest bounded history from SQLite and supplies it to Character Core; the same user-scoped relationship profile is loaded and its bounded summary is supplied to the request. Conversation reads and writes verify the authenticated Telegram user and chat scope, including separate histories for different users in one group. A missing Gemini API key does not prevent startup or inbound-message persistence; the bot returns a clear setup response instead. The schema bootstraps with SQLAlchemy create_all; create_all does not migrate an existing database, so formal migrations, backup/restore, duplicate-update recovery, and production hardening remain future work. Tests have been added for message persistence, chronological reload, history limits, and cross-user isolation, but have not yet been executed in this environment.
 
 ## Technology
 
@@ -44,7 +44,7 @@ Gemini is currently the only configured provider. The model name is configurable
 
        python -m vanta.main
 
-The bot currently responds to /start and /help. The Gemini provider is not yet connected to Telegram message handling.
+The bot responds to /start and /help and handles ordinary text messages through the Gemini provider when GEMINI_API_KEY is configured. Incoming and delivered assistant text messages are stored in the configured SQLite database.
 
 ## Configuration
 
