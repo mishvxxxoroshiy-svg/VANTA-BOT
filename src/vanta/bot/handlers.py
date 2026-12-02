@@ -81,6 +81,16 @@ def create_router(
         )
         return False
 
+    @router.message(Command("my_id"))
+    async def handle_my_id(message: Message) -> None:
+        if message.from_user is None:
+            return
+        await message.answer(
+            f"Твой Telegram ID: {message.from_user.id}\n"
+            "Добавь это число в ALLOWED_TELEGRAM_USER_IDS в .env, "
+            "если хочешь закрыть тестового бота только для себя."
+        )
+
     @router.message(CommandStart())
     async def handle_start(message: Message) -> None:
         if not allowed(message):
@@ -260,6 +270,7 @@ def create_router(
         await message.answer(
             "Доступные команды:\n"
             "/start — начать знакомство\n"
+            "/my_id — показать свой Telegram ID для настройки доступа\n"
             "/help — список команд\n"
             "/growth — мой общий дневник развития\n"
             "/relationship — история наших отношений (личный чат)\n"
