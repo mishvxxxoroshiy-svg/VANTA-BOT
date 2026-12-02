@@ -40,7 +40,7 @@ Gemini is currently the only configured provider. The generation model is config
 
 4. Copy .env.example to .env.
 5. Add your Telegram bot token and Gemini API key to .env. Keep this file private and never commit it.
-6. Optionally set ALLOWED_TELEGRAM_USER_IDS to comma-separated numeric Telegram user IDs. If empty, the bot has no user allowlist and is open to any Telegram user who can reach it. Use /my_id in a private chat to find your numeric ID.
+6. Optionally set ALLOWED_TELEGRAM_USER_IDS to comma-separated numeric Telegram user IDs. If empty, the bot denies access to everyone except the public /my_id setup command. Use /my_id in a private chat to find your numeric ID, then add it to .env before starting normal conversations.
 7. Run the package from the repository root:
 
        python -m vanta.main
