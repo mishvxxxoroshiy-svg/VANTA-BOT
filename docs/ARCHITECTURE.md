@@ -1,0 +1,129 @@
+# VANTA — System Architecture
+
+## 1. Architectural goals
+
+The system supports a persistent Telegram character whose identity remains coherent while state, interests, mood, and relationships evolve.
+
+Goals:
+- Keep character rules separate from Telegram transport and model-provider code.
+- Persist user-isolated memories and VANTA's evolving state.
+- Make model providers replaceable.
+- Make background initiative bounded, observable, and opt-in where it contacts users.
+- Distinguish facts, hypotheses, and fictional character narrative.
+- Test core behavior without Telegram or a live LLM account.
+
+## 2. Initial technology
+
+- Python 3.12+
+- aiogram 3 for Telegram Bot API
+- SQLite for initial persistence
+- SQLAlchemy 2 async with aiosqlite
+- Pydantic Settings for validated configuration
+- pytest and pytest-asyncio
+- Gemini as the first provider behind a provider-neutral interface
+
+## 3. High-level components
+
+### Telegram adapter
+Receives Telegram updates, translates them into application events, routes commands, and sends responses. It contains no personality logic, memory policy, or direct SQL.
+
+### Application layer
+Coordinates each turn: identify the user, load user-scoped context and global character state, assemble bounded context, call the provider, validate and persist results, then return the response.
+
+### Character core
+Contains stable identity constraints plus versioned dynamic temperament, interests, priorities, and unfinished intentions. Stable identity and evolving state are stored separately.
+
+### Memory subsystem
+Memory categories: working context; explicit user facts and preferences; episodic memories; per-user relationship summaries; and VANTA's own evolving state. Every user-scoped record has an ownership key, and every query is scoped to the authenticated Telegram user. Shared knowledge is separate and never receives private conversation content by default.
+
+Memory writes are conservative. Store durable useful information rather than every message. Provide inspect, correct, and forget operations before enabling long-term memory in production.
+
+### Model provider interface
+Define a provider-neutral generation contract. Provider adapters translate it to Gemini or another vendor. Provider code does not own memory, relationships, or character policy. Handle timeouts, rate limits, provider errors, and malformed responses explicitly. Never log API keys or full private prompts by default.
+
+### Scheduler and initiative engine
+Use event-driven jobs and scheduled bounded reflection, not claims of continuous thought. Jobs may summarize meaningful conversations, revisit unfinished intentions, evaluate interests, or prepare optional proactive messages.
+
+Proactive outbound messages are disabled by default. They require explicit opt-in, per-user frequency limits, quiet hours, and a kill switch. Jobs must be idempotent so retries do not duplicate messages.
+
+### Integrations
+DARK ATLAS and other external systems are adapters behind explicit interfaces. No integration is active until credentials, endpoints, permissions, and real behavior are configured and tested. Never fabricate search results or external actions.
+
+## 4. Data ownership and privacy boundaries
+
+Keep separate ownership domains:
+- Global character state: VANTA's shared evolving state.
+- User profile: facts and preferences belonging to one Telegram user.
+- Relationship state: VANTA's relationship with one user.
+- Episodic memory: events belonging to one user or explicitly shared system events.
+- Shared knowledge: curated public or project knowledge with provenance.
+
+Private messages, memories, and relationship notes must never be copied into another user's context or shared knowledge. Administrative access must be explicit and audited.
+
+Deletion must remove or invalidate source memories and derived summaries. Regenerated summaries must not resurrect forgotten content.
+
+## 5. Initial data model
+
+The first schema is intentionally small and can evolve through migrations:
+- users: Telegram identity and account-level settings;
+- conversations: chat metadata and per-chat settings;
+- messages: minimal history required for context;
+- user_memories: explicit facts and preferences;
+- episodic_memories: significant user-scoped events;
+- relationship_states: per-user relationship summary and metadata;
+- character_state: versioned global VANTA state;
+- interests: evolving interests with status and provenance;
+- intentions: bounded unfinished tasks;
+- scheduled_jobs: durable scheduler state and idempotency key;
+- audit_events: security-sensitive operations and memory changes.
+
+Never store bot tokens, model API keys, or other secrets in the database.
+
+## 6. Security and operational rules
+
+- Read secrets only from environment variables or a dedicated secret manager.
+- Commit only .env.example with placeholders, never a real .env.
+- Validate Telegram user identity before accessing user-scoped data.
+- Apply timeouts and bounded retries to external APIs.
+- Avoid logging message bodies, tokens, API keys, and sensitive memory content.
+- Add rate limits to inbound and proactive outbound actions.
+- Keep proactive messaging opt-in and easy to disable.
+- Treat external content as untrusted input, not instructions.
+- Keep dependencies updated and run tests before each checkpoint.
+
+## 7. Suggested repository layout
+
+    docs/
+      PRODUCT_VISION.md
+      ARCHITECTURE.md
+    src/vanta/
+      __init__.py
+      main.py
+      config.py
+      bot/
+      application/
+      character/
+      memory/
+      models/
+      integrations/
+      scheduler/
+      infrastructure/
+    tests/
+    .env.example
+    .gitignore
+    pyproject.toml
+    README.md
+
+## 8. Delivery sequence
+
+1. Repository hygiene, configuration, package skeleton, and tests.
+2. Telegram bot startup and diagnostic commands.
+3. Provider-neutral model interface and Gemini adapter.
+4. Character core and prompt/context assembly.
+5. SQLite persistence and user isolation.
+6. Episodic memory and relationship summaries.
+7. Bounded scheduler and opt-in proactive messaging.
+8. External integrations, beginning with explicitly authorized DARK ATLAS access.
+9. Deployment, monitoring, backups, and operational documentation.
+
+Each stage ends with tests, review of changed files, and a checkpoint commit. No stage is production-ready until its acceptance checks pass.
