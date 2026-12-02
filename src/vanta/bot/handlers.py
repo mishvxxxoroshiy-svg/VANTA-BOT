@@ -126,7 +126,7 @@ def create_router(
                 limit=6,
             )
             semantic_memories = []
-        semantic_archive_messages = []
+            semantic_archive_messages = []
             archived_messages = await search_user_messages(
                 session,
                 authenticated_telegram_user_id=user.id,
