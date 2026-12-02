@@ -34,15 +34,33 @@ class DevelopmentProposal(BaseModel):
     social_openness: str | None = Field(default=None, max_length=120)
     current_focus: str | None = Field(default=None, max_length=120)
 
-    @field_validator("interest", "reflection", "rationale", "current_mood", "energy", "social_openness", "current_focus")
+    @field_validator(
+        "interest",
+        "reflection",
+        "rationale",
+        "current_mood",
+        "energy",
+        "social_openness",
+        "current_focus",
+    )
     @classmethod
     def clean_text(cls, value: str | None) -> str | None:
         if value is None:
             return None
         cleaned = " ".join(value.split()).strip()
-        if re.search(r"(?:https?://|www\.|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\+?\d[\d ()-]{7,}\d)", cleaned):
+        if re.search(
+            r"(?:https?://|www\.|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\+?\d[\d ()-]{7,}\d)",
+            cleaned,
+        ):
             raise ValueError("Development text must not contain contact details or URLs.")
         return cleaned or None
+
+    @field_validator("current_mood", "energy", "social_openness")
+    @classmethod
+    def reject_numeric_state_scales(cls, value: str | None) -> str | None:
+        if value is not None and re.search(r"\d|%", value):
+            raise ValueError("VANTA's internal state must remain non-numeric.")
+        return value
 
 
 class DevelopmentResult(BaseModel):
