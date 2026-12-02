@@ -19,7 +19,9 @@ from vanta.memory.repository import (
     load_memory_events,
     load_open_commitments,
     save_memory,
+    save_memory_embedding,
     search_memories,
+    search_memories_semantic,
     update_memory_status,
 )
 from vanta.models.base import GenerationResult
@@ -238,3 +240,90 @@ async def test_extractor_discards_candidates_without_verbatim_evidence():
         assistant_message="Понятно.",
     )
     assert candidates == []
+
+
+@pytest.mark.asyncio
+async def test_semantic_search_finds_paraphrase_and_is_owner_scoped(database):
+    source_id = await create_source_message(
+        database, 101, "Надо будет как-нибудь съездить к морю."
+    )
+    async with database.sessions() as session:
+        saved = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=101,
+                source_message_id=source_id,
+                memory_kind=MemoryKind.PLAN,
+                actor=MemoryActor.SHARED,
+                event_summary="Мы обсуждали будущую поездку к морскому побережью.",
+                evidence_text="Надо будет как-нибудь съездить к морю.",
+            ),
+            authenticated_telegram_user_id=101,
+        )
+        await save_memory_embedding(
+            session,
+            authenticated_telegram_user_id=101,
+            memory_id=saved.memory_id,
+            vector=[1.0, 0.0, 0.0],
+            provider="test",
+            model="test-embedding",
+        )
+        await session.commit()
+        memory_id = saved.memory_id
+
+    async with database.sessions() as session:
+        found = await search_memories_semantic(
+            session,
+            authenticated_telegram_user_id=101,
+            query_vector=[0.99, 0.1, 0.0],
+            model="test-embedding",
+            minimum_similarity=0.8,
+        )
+        other_user = await search_memories_semantic(
+            session,
+            authenticated_telegram_user_id=202,
+            query_vector=[1.0, 0.0, 0.0],
+            model="test-embedding",
+        )
+
+    assert len(found) == 1
+    assert found[0][0].memory_id == memory_id
+    assert found[0][1] > 0.99
+    assert other_user == []
+
+
+@pytest.mark.asyncio
+async def test_semantic_search_ignores_stale_or_dimension_mismatched_vectors(database):
+    source_id = await create_source_message(database, 101, "Я хочу путешествовать.")
+    async with database.sessions() as session:
+        saved = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=101,
+                source_message_id=source_id,
+                memory_kind=MemoryKind.PLAN,
+                actor=MemoryActor.USER,
+                event_summary="Пользователь хочет путешествовать.",
+                evidence_text="Я хочу путешествовать.",
+            ),
+            authenticated_telegram_user_id=101,
+        )
+        await save_memory_embedding(
+            session,
+            authenticated_telegram_user_id=101,
+            memory_id=saved.memory_id,
+            vector=[1.0, 0.0],
+            provider="test",
+            model="test-embedding",
+        )
+        await session.commit()
+
+    async with database.sessions() as session:
+        found = await search_memories_semantic(
+            session,
+            authenticated_telegram_user_id=101,
+            query_vector=[1.0, 0.0, 0.0],
+            model="test-embedding",
+        )
+
+    assert found == []
