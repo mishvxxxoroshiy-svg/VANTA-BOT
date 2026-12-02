@@ -204,3 +204,13 @@ def test_low_confidence_inner_state_does_not_change():
     assert result.changed is False
     assert result.state.current_mood == "спокойная"
     assert result.proposal.decision is DevelopmentDecision.NO_CHANGE
+
+
+
+def test_development_proposal_rejects_numeric_mood_scales():
+    with pytest.raises(ValidationError):
+        DevelopmentProposal(
+            decision=DevelopmentDecision.UPDATE_STATE,
+            current_mood="спокойствие 85/100",
+            confidence=0.9,
+        )
