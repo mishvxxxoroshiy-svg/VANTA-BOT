@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,16 +13,14 @@ class Settings(BaseSettings):
     llm_provider: str = "gemini"
     gemini_api_key: SecretStr | None = None
     database_url: str = "sqlite+aiosqlite:///./data/vanta.db"
-    allowed_telegram_user_ids: list[int] = []
+    allowed_telegram_user_ids_raw: str = Field(default="", validation_alias="ALLOWED_TELEGRAM_USER_IDS")
     proactive_messages_enabled: bool = False
     log_level: str = "INFO"
 
-    @field_validator("allowed_telegram_user_ids", mode="before")
-    @classmethod
-    def parse_allowed_user_ids(cls, value: object) -> object:
-        if isinstance(value, str):
-            return [int(item.strip()) for item in value.split(",") if item.strip()]
-        return value
+    @property
+    def allowed_telegram_user_ids(self) -> list[int]:
+        """Return the optional comma-separated Telegram user allowlist."""
+        return [int(item.strip()) for item in self.allowed_telegram_user_ids_raw.split(",") if item.strip()]
 
     @field_validator("llm_provider")
     @classmethod
