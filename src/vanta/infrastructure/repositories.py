@@ -88,12 +88,16 @@ async def load_relationship_profile(
 async def save_relationship_profile(
     session: AsyncSession,
     profile: RelationshipProfile,
+    *,
+    authenticated_telegram_user_id: int,
 ) -> None:
-    """Persist a full profile snapshot and upsert its episodes within one transaction."""
+    """Persist a profile only when its owner matches the authenticated Telegram user."""
     try:
         telegram_user_id = int(profile.telegram_user_id)
     except ValueError as exc:
         raise ValueError("telegram_user_id must be a numeric Telegram user ID") from exc
+    if telegram_user_id != authenticated_telegram_user_id:
+        raise PermissionError("Cannot save another user's relationship profile.")
 
     await ensure_user(session, telegram_user_id)
     record = await session.get(RelationshipProfileRecord, telegram_user_id)
