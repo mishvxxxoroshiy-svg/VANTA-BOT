@@ -62,6 +62,7 @@ class DevelopmentEngine:
         user_message: str,
         assistant_message: str,
         state: CharacterState,
+        development_history: tuple[str, ...] = (),
     ) -> DevelopmentResult:
         """Ask the model for a privacy-safe proposal, then apply bounded decisions."""
         prompt = (
@@ -84,6 +85,7 @@ class DevelopmentEngine:
             "Верни только JSON с полями decision, interest, reflection, rationale, "
             "confidence. Поля interest/reflection могут быть null.\n\n"
             f"Текущее состояние VANTA: {state.model_dump_json(exclude_none=True)}\n"
+            f"Недавняя история собственных решений VANTA: {development_history[-8:]}\n"
             f"Сообщение собеседника: {user_message[:2500]}\n"
             f"Ответ VANTA: {assistant_message[:2500]}"
         )
