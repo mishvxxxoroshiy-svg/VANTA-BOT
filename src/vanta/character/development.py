@@ -28,7 +28,7 @@ class DevelopmentProposal(BaseModel):
     decision: DevelopmentDecision = DevelopmentDecision.NO_CHANGE
     interest: str | None = Field(default=None, max_length=80)
     reflection: str | None = Field(default=None, max_length=500)
-    rationale: str = Field(default="", max_length=400)
+    rationale: str | None = Field(default=None, max_length=400)
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     current_mood: str | None = Field(default=None, max_length=80)
     energy: str | None = Field(default=None, max_length=80)
