@@ -247,6 +247,10 @@ def create_router(
                     provider,
                     user_message=user_text,
                     assistant_message=reply_text,
+                    recent_context=[
+                        {"role": item.role, "content": item.content}
+                        for item in previous_messages[-6:]
+                    ],
                 )
                 async with database.sessions() as session:
                     for candidate in candidates:
