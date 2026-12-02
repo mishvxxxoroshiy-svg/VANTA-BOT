@@ -14,7 +14,10 @@ def format_growth_report(state: CharacterState, events: Sequence[object]) -> str
         lines.append(f"Энергия: {state.energy}")
     if state.social_openness != "не определено":
         lines.append(f"Общительность: {state.social_openness}")
-    if state.current_mood != "не определено" or state.energy != "не определено" or state.social_openness != "не определено":
+    if any(
+        value != "не определено"
+        for value in (state.current_mood, state.energy, state.social_openness)
+    ):
         lines.append("")
 
     if state.active_interests:
