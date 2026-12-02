@@ -1,0 +1,70 @@
+"""Tests for the VANTA character core."""
+
+import json
+
+import pytest
+
+from vanta.character.context import CharacterContext, ConversationTurn, build_context
+from vanta.character.core import CharacterCore
+from vanta.character.state import CharacterState
+
+
+def test_identity_is_stable_and_state_is_separate() -> None:
+    core = CharacterCore(CharacterState(current_mood="раздражённая"))
+
+    request = core.build_request(CharacterContext(user_message="Привет"))
+
+    assert "Ты — VANTA" in request.system_instruction
+    assert "Ты знаешь, что являешься искусственным интеллектом" in request.system_instruction
+    assert "раздражённая" in request.system_instruction
+    assert "не утверждай" in request.system_instruction.lower()
+
+
+def test_context_keeps_only_latest_bounded_history() -> None:
+    turns = tuple(
+        ConversationTurn(role="user", content=f"message-{index}")
+        for index in range(15)
+    )
+    result = build_context(
+        CharacterContext(
+            user_message="current",
+            recent_history=turns,
+            max_history_turns=4,
+        )
+    )
+    payload = json.loads(result.prompt.split("\n", 1)[1])
+
+    assert result.included_history_turns == 4
+    assert [turn["content"] for turn in payload["recent_conversation"]] == [
+        "message-11",
+        "message-12",
+        "message-13",
+        "message-14",
+    ]
+
+
+def test_context_clips_long_items() -> None:
+    result = build_context(
+        CharacterContext(user_message="x" * 30, max_chars_per_item=10)
+    )
+    payload = json.loads(result.prompt.split("\n", 1)[1])
+
+    assert len(payload["current_user_message"]) == 10
+    assert payload["current_user_message"].endswith("…")
+
+
+def test_context_rejects_empty_user_message() -> None:
+    with pytest.raises(ValueError, match="user_message"):
+        build_context(CharacterContext(user_message="  "))
+
+
+def test_state_is_json_serializable_and_versioned() -> None:
+    state = CharacterState(
+        current_mood="спокойная",
+        active_interests=["история", "океан"],
+    )
+    payload = json.loads(state.snapshot())
+
+    assert payload["version"] == 1
+    assert payload["current_mood"] == "спокойная"
+    assert payload["active_interests"] == ["история", "океан"]
