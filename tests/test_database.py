@@ -185,14 +185,14 @@ async def test_profiles_are_keyed_separately_by_telegram_user(database):
 
 @pytest.mark.asyncio
 async def test_relationship_profile_round_trips_through_sqlite(database):
+    from vanta.infrastructure.repositories import (
+        load_relationship_profile,
+        save_relationship_profile,
+    )
     from vanta.relationships import (
         InterpretationConfidence,
         RelationshipEngine,
         RelationshipSignal,
-    )
-    from vanta.infrastructure.repositories import (
-        load_relationship_profile,
-        save_relationship_profile,
     )
 
     engine = RelationshipEngine()
