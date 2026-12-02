@@ -76,7 +76,15 @@ The utility uses SQLite's online backup API, checks database integrity, writes t
 
     docker cp vanta-bot:/app/data/backups/vanta-YYYYMMDDTHHMMSSZ.sqlite3 ./backups/
 
-To restore, stop the bot first. Copy the selected backup into the volume, then run the restore utility against the same DATABASE_URL. The utility preserves a safety copy of the current database before replacing it. Never restore over a database that is actively being used by the bot.
+To restore a backup, stop the bot first and copy the file back into the persistent volume:
+
+    docker compose stop vanta
+    mkdir -p backups
+    docker cp ./backups/vanta-YYYYMMDDTHHMMSSZ.sqlite3 vanta-bot:/app/data/backups/restore.sqlite3
+    docker compose run --rm --entrypoint python vanta -m vanta.infrastructure.backup --restore /app/data/backups/restore.sqlite3
+    docker compose up -d vanta
+
+The restore utility preserves a safety copy of the current database before replacing it. Never restore over a database that is actively being used by the bot.
 
 ## Semantic archive backfill
 
