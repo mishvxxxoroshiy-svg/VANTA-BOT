@@ -98,6 +98,7 @@ async def append_message(
     role: str,
     content: str,
     telegram_message_id: int | None = None,
+    reply_to_message_id: int | None = None,
 ) -> MessageRecord:
     """Append a message only after verifying that its conversation belongs to the caller."""
     if role not in {"user", "assistant"}:
@@ -114,6 +115,19 @@ async def append_message(
     if conversation is None:
         raise PermissionError("Conversation does not belong to the authenticated user.")
 
+    if reply_to_message_id is not None:
+        if role != "assistant":
+            raise ValueError("Only assistant messages can reference a reply target.")
+        source = await session.scalar(
+            select(MessageRecord).where(
+                MessageRecord.id == reply_to_message_id,
+                MessageRecord.conversation_id == conversation_id,
+                MessageRecord.role == "user",
+            )
+        )
+        if source is None:
+            raise PermissionError("Reply target must be a user message in this conversation.")
+
     if telegram_message_id is not None:
         existing = await session.scalar(
             select(MessageRecord).where(
@@ -129,6 +143,7 @@ async def append_message(
     record = MessageRecord(
         conversation_id=conversation_id,
         telegram_message_id=telegram_message_id,
+        reply_to_message_id=reply_to_message_id,
         role=role,
         content=content,
     )
@@ -184,9 +199,8 @@ async def has_assistant_reply_after_message(
         .where(
             MessageRecord.conversation_id == source.conversation_id,
             MessageRecord.role == "assistant",
-            MessageRecord.id > source.id,
+            MessageRecord.reply_to_message_id == source.id,
         )
-        .order_by(MessageRecord.id)
         .limit(1)
     )
     return reply_id is not None

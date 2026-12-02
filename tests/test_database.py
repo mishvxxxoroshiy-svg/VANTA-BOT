@@ -29,7 +29,10 @@ async def test_initial_schema_contains_expected_tables(database):
             text("SELECT name FROM sqlite_master WHERE type='table'")
         )
         names = {row[0] for row in result}
+        message_columns = await connection.execute(text("PRAGMA table_info(messages)"))
+        column_names = {row[1] for row in message_columns}
 
+    assert {"telegram_message_id", "reply_to_message_id"}.issubset(column_names)
     assert {
         "users",
         "conversations",

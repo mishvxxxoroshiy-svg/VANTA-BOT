@@ -288,8 +288,17 @@ async def test_telegram_replay_detection_checks_persisted_reply(database):
             content="Повторное обновление.",
             telegram_message_id=88,
         )
+        second_incoming = await append_message(
+            session,
+            authenticated_telegram_user_id=101,
+            conversation_id=conversation.id,
+            role="user",
+            content="Следующее обновление.",
+            telegram_message_id=89,
+        )
         await session.commit()
         incoming_id = incoming.id
+        second_incoming_id = second_incoming.id
 
     async with database.sessions() as session:
         found = await load_message_by_telegram_id(
@@ -313,6 +322,7 @@ async def test_telegram_replay_detection_checks_persisted_reply(database):
             conversation_id=conversation.id,
             role="assistant",
             content="Ответ уже сохранён.",
+            reply_to_message_id=second_incoming_id,
         )
         await session.commit()
 
@@ -321,6 +331,11 @@ async def test_telegram_replay_detection_checks_persisted_reply(database):
             session,
             authenticated_telegram_user_id=101,
             message_id=incoming_id,
+        ) is False
+        assert await has_assistant_reply_after_message(
+            session,
+            authenticated_telegram_user_id=101,
+            message_id=second_incoming_id,
         ) is True
         assert await load_message_by_telegram_id(
             session,

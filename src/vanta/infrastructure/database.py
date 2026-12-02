@@ -89,6 +89,9 @@ class MessageRecord(Base):
         Integer, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
     )
     telegram_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    reply_to_message_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
+    )
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -352,6 +355,9 @@ def _upgrade_sqlite_schema(connection) -> None:
     migrations = {
         "messages": {
             "telegram_message_id": "BIGINT",
+            "reply_to_message_id": (
+                "INTEGER REFERENCES messages(id) ON DELETE SET NULL"
+            ),
         },
         "relationship_episodes": {
             "evidence_text": "TEXT",

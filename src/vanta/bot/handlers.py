@@ -541,6 +541,7 @@ def create_router(
                     role="assistant",
                     content=reply_text,
                     telegram_message_id=sent_message.message_id,
+                    reply_to_message_id=user_message_record.id,
                 )
                 await session.commit()
         except Exception:
