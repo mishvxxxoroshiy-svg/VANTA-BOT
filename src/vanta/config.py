@@ -27,6 +27,30 @@ class Settings(BaseSettings):
     proactive_messages_enabled: bool = False
     log_level: str = "INFO"
 
+    @field_validator("telegram_bot_token")
+    @classmethod
+    def require_telegram_token(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().strip():
+            raise ValueError("TELEGRAM_BOT_TOKEN must not be empty.")
+        return value
+
+    @field_validator("gemini_api_key", mode="before")
+    @classmethod
+    def normalize_empty_gemini_key(cls, value):
+        if value is None:
+            return None
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("allowed_telegram_user_ids_raw")
+    @classmethod
+    def validate_allowed_user_ids(cls, value: str) -> str:
+        items = [item.strip() for item in value.split(",") if item.strip()]
+        if any(not item.isdecimal() or int(item) <= 0 for item in items):
+            raise ValueError("ALLOWED_TELEGRAM_USER_IDS must contain positive numeric IDs.")
+        return ",".join(items)
+
     @property
     def allowed_telegram_user_ids(self) -> list[int]:
         """Return the optional comma-separated Telegram user allowlist."""
