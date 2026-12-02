@@ -16,6 +16,7 @@ from vanta.infrastructure.repositories import (
     append_message,
     ensure_user,
     get_or_create_conversation,
+    load_character_state,
     load_recent_messages,
     load_relationship_profile,
     save_relationship_profile,
@@ -138,6 +139,7 @@ def create_router(
                 authenticated_telegram_user_id=user.id,
                 limit=12,
             )
+            global_character_state = await load_character_state(session)
             profile = await load_relationship_profile(session, user.id)
             if profile is None:
                 profile = RelationshipEngine().create_profile(str(user.id))
@@ -259,7 +261,8 @@ def create_router(
                     relationship_summary=relationship_summary,
                     user_facts=tuple(memory_context),
                     max_history_turns=HISTORY_LIMIT,
-                )
+                ),
+                state=global_character_state,
             )
             try:
                 result = await provider.generate(request)
