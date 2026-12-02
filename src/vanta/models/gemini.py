@@ -58,4 +58,4 @@ class GeminiProvider:
 
     async def close(self) -> None:
         """Close the SDK client's asynchronous transport."""
-        await self._client.aio.aclose()
+        await self._async_client.aclose()
