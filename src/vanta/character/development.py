@@ -15,6 +15,7 @@ class DevelopmentDecision(StrEnum):
     DEFER = "defer"
     REJECT = "reject"
     REFLECT = "reflect"
+    UPDATE_STATE = "update_state"
     NO_CHANGE = "no_change"
 
 
@@ -28,8 +29,12 @@ class DevelopmentProposal(BaseModel):
     reflection: str | None = Field(default=None, max_length=500)
     rationale: str = Field(default="", max_length=400)
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    current_mood: str | None = Field(default=None, max_length=80)
+    energy: str | None = Field(default=None, max_length=80)
+    social_openness: str | None = Field(default=None, max_length=120)
+    current_focus: str | None = Field(default=None, max_length=120)
 
-    @field_validator("interest", "reflection", "rationale")
+    @field_validator("interest", "reflection", "rationale", "current_mood", "energy", "social_openness", "current_focus")
     @classmethod
     def clean_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -76,14 +81,20 @@ class DevelopmentEngine:
             "Не соглашайся автоматически и не выдумывай интерес. Можно отвергнуть "
             "идею, отложить её или ничего не менять. Не делай выводов о личности "
             "собеседника.\n"
-            "Выбирай decision: adopt_interest, defer, reject, reflect, no_change. "
+            "Выбирай decision: adopt_interest, defer, reject, reflect, update_state, no_change. "
             "adopt_interest означает, что тема действительно заинтересовала VANTA; "
             "defer — вопрос стоит обдумать позже; reject — неинтересно или неубедительно; "
             "reflect — есть обобщённый вывод о собственном подходе; no_change — "
             "диалог не должен менять состояние. Уверенность оценивай строго. "
             "Если нет безопасной обобщённой идеи, верни no_change.\n"
+            "Отдельно оцени только внутреннее состояние VANTA: current_mood, energy, "
+            "social_openness и current_focus. Не копируй настроение собеседника и не "
+            "делай выводов о его эмоциях. Состояние может быть любым естественным, "
+            "нечисловым и временным; иногда VANTA может хотеть тишины или быть "
+            "раздражённой. Если состояние не меняется, оставь поля null. Для изменения "
+            "только внутреннего состояния используй update_state.\n"
             "Верни только JSON с полями decision, interest, reflection, rationale, "
-            "confidence. Поля interest/reflection могут быть null.\n\n"
+            "confidence, current_mood, energy, social_openness, current_focus.\n\n"
             f"Текущее состояние VANTA: {state.model_dump_json(exclude_none=True)}\n"
             f"Недавняя история собственных решений VANTA: {development_history[-8:]}\n"
             f"Сообщение собеседника: {user_message[:2500]}\n"
@@ -115,49 +126,68 @@ class DevelopmentEngine:
         proposal: DevelopmentProposal,
         state: CharacterState,
     ) -> DevelopmentResult:
-        """Apply only a high-confidence, bounded decision chosen by VANTA."""
+        """Apply high-confidence interest decisions and non-numeric inner-state shifts."""
         updates: dict = {}
         decision = proposal.decision
 
         if proposal.confidence < self.MIN_CONFIDENCE:
             decision = DevelopmentDecision.NO_CHANGE
-        elif decision is DevelopmentDecision.ADOPT_INTEREST:
-            interest = proposal.interest
-            if interest and interest.casefold() not in {
-                item.casefold() for item in state.active_interests
-            }:
-                active = [*state.active_interests, interest][-self.MAX_INTERESTS :]
-                dormant = [
-                    item for item in state.dormant_interests
-                    if item.casefold() != interest.casefold()
-                ]
-                updates.update(active_interests=active, dormant_interests=dormant)
-            else:
-                decision = DevelopmentDecision.NO_CHANGE
-        elif decision is DevelopmentDecision.DEFER:
-            thread = proposal.interest or proposal.reflection
-            if thread and thread.casefold() not in {
-                item.casefold() for item in state.unfinished_threads
-            }:
-                updates["unfinished_threads"] = [
-                    *state.unfinished_threads,
-                    thread,
-                ][-self.MAX_THREADS :]
-            else:
-                decision = DevelopmentDecision.NO_CHANGE
-        elif decision is DevelopmentDecision.REFLECT and proposal.reflection:
-            updates["recent_self_reflection"] = proposal.reflection
-        elif decision is DevelopmentDecision.REJECT:
-            pass
         else:
-            decision = DevelopmentDecision.NO_CHANGE
+            if decision is DevelopmentDecision.ADOPT_INTEREST:
+                interest = proposal.interest
+                if interest and interest.casefold() not in {
+                    item.casefold() for item in state.active_interests
+                }:
+                    active = [*state.active_interests, interest][-self.MAX_INTERESTS :]
+                    dormant = [
+                        item for item in state.dormant_interests
+                        if item.casefold() != interest.casefold()
+                    ]
+                    updates.update(active_interests=active, dormant_interests=dormant)
+                else:
+                    decision = DevelopmentDecision.NO_CHANGE
+            elif decision is DevelopmentDecision.DEFER:
+                thread = proposal.interest or proposal.reflection
+                if thread and thread.casefold() not in {
+                    item.casefold() for item in state.unfinished_threads
+                }:
+                    updates["unfinished_threads"] = [
+                        *state.unfinished_threads,
+                        thread,
+                    ][-self.MAX_THREADS :]
+                else:
+                    decision = DevelopmentDecision.NO_CHANGE
+            elif decision is DevelopmentDecision.REFLECT and proposal.reflection:
+                updates["recent_self_reflection"] = proposal.reflection
+            elif decision is DevelopmentDecision.REJECT:
+                pass
+            elif decision not in {
+                DevelopmentDecision.UPDATE_STATE,
+                DevelopmentDecision.NO_CHANGE,
+            }:
+                decision = DevelopmentDecision.NO_CHANGE
 
-        changed = bool(updates)
-        if changed:
-            updates["updated_at"] = utc_now()
-            next_state = state.model_copy(update=updates)
-        else:
-            next_state = state
+            inner_state = {
+                "current_mood": proposal.current_mood,
+                "energy": proposal.energy,
+                "social_openness": proposal.social_openness,
+                "current_focus": proposal.current_focus,
+            }
+            for field, value in inner_state.items():
+                if value is not None and value != getattr(state, field):
+                    updates[field] = value
+
+            if decision is DevelopmentDecision.UPDATE_STATE and not any(
+                field in updates
+                for field in ("current_mood", "energy", "social_openness", "current_focus")
+            ):
+                decision = DevelopmentDecision.NO_CHANGE
+            elif decision is DevelopmentDecision.NO_CHANGE and any(
+                field in updates
+                for field in ("current_mood", "energy", "social_openness", "current_focus")
+            ):
+                decision = DevelopmentDecision.UPDATE_STATE
+
 
         normalized_proposal = proposal.model_copy(update={"decision": decision})
         return DevelopmentResult(
