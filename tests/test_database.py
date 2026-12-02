@@ -325,6 +325,10 @@ async def test_initialize_upgrades_legacy_sqlite_columns(tmp_path):
             "role VARCHAR(16) NOT NULL, content TEXT NOT NULL, created_at DATETIME)"
         )
         await connection.exec_driver_sql(
+            "INSERT INTO messages (id, conversation_id, role, content) VALUES "
+            "(1, 1, 'user', 'Привет'), (2, 1, 'assistant', 'Здравствуй')"
+        )
+        await connection.exec_driver_sql(
             "CREATE TABLE relationship_profiles (telegram_user_id BIGINT PRIMARY KEY, "
             "relationship_summary TEXT, communication_observations JSON, boundaries JSON, "
             "created_at DATETIME, updated_at DATETIME)"
@@ -343,6 +347,9 @@ async def test_initialize_upgrades_legacy_sqlite_columns(tmp_path):
         message_columns = {
             row[1] for row in (await connection.exec_driver_sql("PRAGMA table_info(messages)"))
         }
+        reply_links = await connection.exec_driver_sql(
+            "SELECT reply_to_message_id FROM messages WHERE id = 2"
+        )
         relationship_columns = {
             row[1]
             for row in (
@@ -352,6 +359,8 @@ async def test_initialize_upgrades_legacy_sqlite_columns(tmp_path):
     await db.close()
 
     assert "telegram_message_id" in message_columns
+    assert "reply_to_message_id" in message_columns
+    assert reply_links.scalar_one() == 1
     assert {"evidence_text", "evidence_actor", "source_message_id"}.issubset(
         relationship_columns
     )
