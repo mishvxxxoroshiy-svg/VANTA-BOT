@@ -6,15 +6,23 @@ VANTA is a fictional character experience powered by AI models and software. The
 
 ## Project status
 
-Early foundation stage. Product vision and system architecture are documented. The repository includes Python package scaffolding, validated environment configuration, Telegram /start and /help handlers, a configurable user allowlist, and initial tests. AI responses, model integration, persistent memory, and the scheduler are not implemented yet.
+Early implementation stage. Product vision and system architecture are documented. The repository includes Python package scaffolding, validated environment configuration, Telegram /start and /help handlers, a configurable user allowlist, a provider-neutral model contract, and the first Gemini adapter.
+
+The Gemini adapter is implemented but has not yet been verified with a live API key. AI conversation handling, VANTA's character core, persistent memory, and the scheduler are not implemented yet. Tests are present but have not yet been executed in this environment.
 
 ## Technology
 
 - Python 3.12+
 - aiogram 3
 - Pydantic Settings
+- Official Google Gen AI Python SDK (google-genai)
 - SQLite planned for initial persistence
-- Gemini planned as the first model provider behind a provider-neutral interface
+
+## Model layer
+
+The application talks to models through the vendor-neutral `LLMProvider` contract in `src/vanta/models/base.py`. The Gemini SDK is isolated in `src/vanta/models/gemini.py`. Character logic and memory should depend on the neutral contract, never directly on Google SDK types.
+
+Gemini is currently the only configured provider. The model name is configurable through `GEMINI_MODEL`.
 
 ## Documentation
 
@@ -30,13 +38,13 @@ Early foundation stage. Product vision and system architecture are documented. T
        python -m pip install -e ".[dev]"
 
 4. Copy .env.example to .env.
-5. Add your Telegram bot token to .env. Keep this file private and never commit it.
+5. Add your Telegram bot token and Gemini API key to .env. Keep this file private and never commit it.
 6. Optionally set ALLOWED_TELEGRAM_USER_IDS to comma-separated numeric Telegram user IDs. If empty, the bot has no user allowlist.
 7. Run the package from the repository root:
 
        python -m vanta.main
 
-The bot currently responds to /start and /help. It does not generate AI replies yet.
+The bot currently responds to /start and /help. The Gemini provider is not yet connected to Telegram message handling.
 
 ## Configuration
 
