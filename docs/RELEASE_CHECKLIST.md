@@ -22,6 +22,7 @@ This checklist separates code-level readiness from a live deployment that requir
 - [ ] Verify /memory_forget UUID only deletes a memory owned by the caller.
 - [ ] Verify /forget_me explains scope and /forget_me confirm deletes only the caller's private data.
 - [ ] In a group chat, verify private memories and relationship history are never loaded or displayed and personal commands are refused.
+- [ ] Replay a Telegram update in a staging environment and verify it does not create a duplicate VANTA response.
 - [ ] Restart the container and verify the SQLite data remains available.
 
 ## Operations
