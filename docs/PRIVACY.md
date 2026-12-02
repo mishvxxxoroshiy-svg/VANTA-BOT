@@ -35,7 +35,7 @@ Full private-data deletion does not roll back already generalized changes in VAN
 
 ## Access and attachments
 
-If ALLOWED_TELEGRAM_USER_IDS is empty, the current access policy allows any Telegram user who can reach the bot. For a private test deployment, configure the numeric Telegram user ID allowlist. /my_id shows a user's own Telegram ID even before they are allowlisted.
+If ALLOWED_TELEGRAM_USER_IDS is empty, access is denied to everyone except the /my_id setup command. Configure the numeric Telegram user ID allowlist before using the bot. /my_id is available in a private chat so the operator can retrieve their own ID and add it to .env.
 
 Non-text attachments are currently stored as event placeholders and captions. The bot does not yet analyze the actual file, image, audio, or video contents.
 
