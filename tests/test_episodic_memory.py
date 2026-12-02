@@ -2,7 +2,7 @@
 
 import pytest
 
-from vanta.infrastructure.database import create_database
+from vanta.infrastructure.database import MessageRecord, create_database
 from vanta.infrastructure.repositories import (
     append_message,
     get_or_create_conversation,
@@ -370,9 +370,7 @@ async def test_semantic_archive_search_is_owner_scoped_and_hash_checked(database
         )
         assert [message.id for message, _score in found] == [first_id]
 
-        source = await session.get(__import__(
-            "vanta.infrastructure.database", fromlist=["MessageRecord"]
-        ).MessageRecord, first_id)
+        source = await session.get(MessageRecord, first_id)
         source.content = "Исправленное содержание исходного сообщения."
         await session.commit()
 
