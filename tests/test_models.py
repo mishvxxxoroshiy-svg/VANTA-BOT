@@ -21,9 +21,15 @@ class FakeProvider:
 
 
 class FakeGeminiClient:
-    def __init__(self, response_text: str = "Gemini response", error: Exception | None = None):
+    def __init__(
+        self,
+        response_text: str = "Gemini response",
+        error: Exception | None = None,
+        finish_reason: str | None = None,
+    ):
         self.response_text = response_text
         self.error = error
+        self.finish_reason = finish_reason
         self.closed = False
         self.last_generation_kwargs = None
         self.aio = SimpleNamespace(
@@ -38,7 +44,12 @@ class FakeGeminiClient:
         self.last_generation_kwargs = kwargs
         if self.error:
             raise self.error
-        return SimpleNamespace(text=self.response_text)
+        candidates = (
+            [SimpleNamespace(finish_reason=self.finish_reason)]
+            if self.finish_reason is not None
+            else None
+        )
+        return SimpleNamespace(text=self.response_text, candidates=candidates)
 
     async def embed_content(self, **kwargs):
         if self.error:
@@ -124,3 +135,18 @@ async def test_gemini_adapter_rejects_unsupported_embedding_task():
 
     with pytest.raises(ValueError, match="Unsupported embedding task"):
         await provider.embed("Hello", task_type="CLASSIFICATION")
+
+
+
+@pytest.mark.asyncio
+async def test_gemini_adapter_rejects_truncated_generation():
+    provider = GeminiProvider(
+        api_key="",
+        client=FakeGeminiClient(
+            response_text="Ответ оборвался",
+            finish_reason="MAX_TOKENS",
+        ),
+    )
+
+    with pytest.raises(ModelProviderError, match="did not finish normally"):
+        await provider.generate(GenerationRequest(prompt="Скажи привет"))
