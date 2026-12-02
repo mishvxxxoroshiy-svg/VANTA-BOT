@@ -12,13 +12,13 @@ from vanta.character.development import (
 )
 from vanta.character.state import CharacterState
 from vanta.infrastructure.database import create_database
-from vanta.models.base import GenerationResult
 from vanta.infrastructure.repositories import (
     append_character_development_event,
     character_contribution_enabled,
     load_character_development_history,
     set_character_contribution,
 )
+from vanta.models.base import GenerationResult
 
 
 def test_high_confidence_interest_is_added_to_shared_character_state():
