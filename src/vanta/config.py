@@ -41,6 +41,8 @@ class Settings(BaseSettings):
             return None
         if isinstance(value, str) and not value.strip():
             return None
+        if isinstance(value, SecretStr) and not value.get_secret_value().strip():
+            return None
         return value
 
     @field_validator("allowed_telegram_user_ids_raw")
