@@ -151,7 +151,10 @@ async def load_unindexed_messages(
         .where(
             MessageRecord.id > after_message_id,
             MessageEmbeddingRecord.message_id.is_(None),
-            ~MessageRecord.content.startswith("[Вложение Telegram:"),
+            or_(
+                ~MessageRecord.content.startswith("[Вложение Telegram:"),
+                MessageRecord.content.ilike("%\nПодпись:%"),
+            ),
         )
         .order_by(MessageRecord.id)
         .limit(limit)
