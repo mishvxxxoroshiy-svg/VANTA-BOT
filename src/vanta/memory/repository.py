@@ -4,7 +4,7 @@ import hashlib
 import math
 from datetime import UTC, datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.infrastructure.database import (
@@ -243,6 +243,41 @@ async def save_memory(
         )
     await session.flush()
     return record
+
+
+async def list_user_memories(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    limit: int = 10,
+) -> list[EpisodicMemoryRecord]:
+    """List recent memories belonging only to the authenticated user."""
+    if limit < 1:
+        return []
+    records = await session.scalars(
+        select(EpisodicMemoryRecord)
+        .where(EpisodicMemoryRecord.telegram_user_id == authenticated_telegram_user_id)
+        .order_by(EpisodicMemoryRecord.created_at.desc())
+        .limit(min(limit, 30))
+    )
+    return list(records.all())
+
+
+async def delete_user_memory(
+    session: AsyncSession,
+    *,
+    authenticated_telegram_user_id: int,
+    memory_id: str,
+) -> bool:
+    """Delete one memory and its audit/vector rows, after verifying its owner."""
+    result = await session.execute(
+        delete(EpisodicMemoryRecord).where(
+            EpisodicMemoryRecord.memory_id == memory_id,
+            EpisodicMemoryRecord.telegram_user_id == authenticated_telegram_user_id,
+        )
+    )
+    await session.flush()
+    return result.rowcount == 1
 
 
 async def search_memories(
