@@ -56,6 +56,38 @@ class GeminiProvider:
 
         return GenerationResult(text=text, provider=self.name, model=self.model)
 
+
+    async def embed(
+        self,
+        text: str,
+        *,
+        task_type: str,
+    ) -> list[float]:
+        """Create a retrieval embedding without exposing Gemini SDK types."""
+        if not text.strip():
+            raise ValueError("Embedding text must not be empty.")
+        if task_type not in {"RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"}:
+            raise ValueError("Unsupported embedding task type.")
+
+        try:
+            response = await self._async_client.models.embed_content(
+                model="gemini-embedding-001",
+                contents=text,
+                config=types.EmbedContentConfig(
+                    task_type=task_type,
+                    output_dimensionality=768,
+                ),
+            )
+        except Exception as exc:
+            raise ModelProviderError("Gemini embedding request failed.") from exc
+
+        if not response.embeddings or not response.embeddings[0].values:
+            raise ModelProviderError("Gemini returned an empty embedding.")
+        vector = [float(value) for value in response.embeddings[0].values]
+        if not all(__import__("math").isfinite(value) for value in vector):
+            raise ModelProviderError("Gemini returned an invalid embedding.")
+        return vector
+
     async def close(self) -> None:
         """Close the SDK client's asynchronous transport."""
         await self._async_client.aclose()
