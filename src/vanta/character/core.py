@@ -12,16 +12,22 @@ class CharacterCore:
     def __init__(self, state: CharacterState | None = None) -> None:
         self.state = state or CharacterState()
 
-    def build_request(self, context: CharacterContext) -> GenerationRequest:
-        """Create a generation request for one user turn."""
+    def build_request(
+        self,
+        context: CharacterContext,
+        *,
+        state: CharacterState | None = None,
+    ) -> GenerationRequest:
+        """Create a request using one immutable-in-practice shared-state snapshot."""
         built = build_context(context)
+        current_state = state or self.state
         system_instruction = (
             VANTA_IDENTITY
             + "\n\nТЕКУЩЕЕ ВНУТРЕННЕЕ СОСТОЯНИЕ ПЕРСОНАЖА"
             + "\nЭто изменяемый контекст, а не неизменные черты личности. "
             "Если значение не определено, не выдумывай его."
             + "\n"
-            + self.state.snapshot()
+            + current_state.snapshot()
             + "\n\nПРАВИЛА ДОЛГОВРЕМЕННОЙ ПАМЯТИ"
             + "\nИспользуй переданные воспоминания и архивные фрагменты только когда они "
             "действительно относятся к текущему разговору."
