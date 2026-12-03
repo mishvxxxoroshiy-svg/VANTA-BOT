@@ -1,8 +1,9 @@
 """User-scoped persistence repositories for conversations and relationships."""
 
+from uuid import uuid4
+
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from uuid import uuid4
 
 from vanta.character.state import CharacterState
 from vanta.security.private_fields import message_ciphertext, reveal_message
@@ -148,10 +149,11 @@ async def append_message(
                 raise ValueError("Telegram message ID already exists with different content.")
             return existing
 
+    context_id = str(uuid4())
     record = MessageRecord(
         conversation_id=conversation_id,
         telegram_message_id=telegram_message_id,
-        encryption_context_id=str(uuid4()),
+        encryption_context_id=context_id,
         reply_to_message_id=reply_to_message_id,
         role=role,
         content=message_ciphertext(
@@ -159,7 +161,7 @@ async def append_message(
             owner_id=authenticated_telegram_user_id,
             conversation_id=conversation_id,
             role=role,
-            context_id=record.encryption_context_id,
+            context_id=context_id,
             content=content,
         ),
     )
