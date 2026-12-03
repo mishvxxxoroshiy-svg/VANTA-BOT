@@ -51,3 +51,19 @@ Still outstanding before production:
 
 Do not claim private-data encryption is complete or deploy VANTA in production
 until every item above is implemented, tested, backfilled, and verified.
+
+
+## Legacy conversation backfill
+
+After creating and verifying both a database backup and a separate keyring backup,
+configure the two VANTA keyring environment variables and run:
+
+```bash
+vanta-encrypt-legacy-messages --backup-confirmed --batch-size 250
+```
+
+The command encrypts only legacy message rows in bounded committed batches. It
+prints aggregate row counts only and never logs message content. Re-running it is
+idempotent: already-encrypted envelopes are skipped. This backfill covers the
+conversation message table only; it does not authorize production deployment
+while private memories, relationship records, and derived indexes remain pending.
