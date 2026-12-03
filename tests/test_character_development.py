@@ -418,3 +418,20 @@ async def test_safe_emotional_turn_is_not_shared_without_explicit_consent():
 
     assert provider.request is None
     assert result.changed is False
+
+
+@pytest.mark.parametrize(
+    "reflection",
+    [
+        "Иногда люди в Алматы переживают противоречивые чувства.",
+        "После 09.06.2025 человек может иначе взглянуть на перемены.",
+        "Люди по имени Анна иногда скрывают грусть за раздражением.",
+    ],
+)
+def test_shared_reflection_rejects_locations_dates_and_names(reflection):
+    with pytest.raises(ValidationError):
+        DevelopmentProposal(
+            decision=DevelopmentDecision.REFLECT,
+            reflection=reflection,
+            confidence=0.9,
+        )
