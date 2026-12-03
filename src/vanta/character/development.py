@@ -63,6 +63,11 @@ class DevelopmentProposal(BaseModel):
             re.IGNORECASE,
         ):
             raise ValueError("Development text must not contain personal stories or quotations.")
+        if re.search(
+            r"(?i)\\b(?:в|из|около|рядом с|at|in|from|near)\\s+[А-ЯЁA-Z][\\w-]+",
+            cleaned,
+        ):
+            raise ValueError("Development text must not contain named locations.")
         return cleaned or None
 
     @field_validator("current_mood", "energy", "social_openness")
