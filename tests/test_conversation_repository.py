@@ -563,3 +563,55 @@ async def test_message_ciphertext_cannot_be_moved_between_records(tmp_path):
                 )
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_legacy_message_backfill_is_bounded_idempotent_and_readable(tmp_path):
+    from vanta.security.backfill import encrypt_legacy_messages
+    from vanta.security.encryption import FieldCipher
+
+    url = f"sqlite+aiosqlite:///{tmp_path / 'legacy-backfill.db'}"
+    plain_db = create_database(url)
+    await plain_db.initialize()
+    async with plain_db.sessions() as session:
+        conversation = await get_or_create_conversation(
+            session,
+            authenticated_telegram_user_id=1009,
+            telegram_chat_id=9010,
+            chat_type="private",
+        )
+        for index in range(3):
+            await append_message(
+                session,
+                authenticated_telegram_user_id=1009,
+                conversation_id=conversation.id,
+                role="user",
+                content=f"legacy private message {index}",
+            )
+        await session.commit()
+    await plain_db.close()
+
+    cipher = FieldCipher(keys={"migration": b"m" * 32}, active_key_id="migration")
+    encrypted_db = create_database(url, field_cipher=cipher)
+    try:
+        await encrypted_db.initialize()
+        async with encrypted_db.sessions() as session:
+            assert await encrypt_legacy_messages(session, batch_size=2) == 2
+        async with encrypted_db.sessions() as session:
+            assert await encrypt_legacy_messages(session, batch_size=2) == 1
+        async with encrypted_db.sessions() as session:
+            assert await encrypt_legacy_messages(session, batch_size=2) == 0
+        async with encrypted_db.sessions() as session:
+            restored = await load_recent_messages(
+                session,
+                authenticated_telegram_user_id=1009,
+                telegram_chat_id=9010,
+                limit=5,
+            )
+        assert [item.content for item in restored] == [
+            "legacy private message 0",
+            "legacy private message 1",
+            "legacy private message 2",
+        ]
+    finally:
+        await encrypted_db.close()
