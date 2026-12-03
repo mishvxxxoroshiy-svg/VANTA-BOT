@@ -22,8 +22,8 @@ async def main() -> None:
     logging.basicConfig(level=settings.log_level.upper())
     if settings.app_environment == "production":
         raise RuntimeError(
-            "Production startup blocked: legacy message, memory, relationship, and "
-            "embedding-index backfills plus restore verification are not yet complete. "
+            "Production startup blocked: private-store backfills, account profile "
+            "metadata/identifier protection, and restore verification are not complete. "
             "Do not expose private VANTA storage until every private repository is encrypted."
         )
 
