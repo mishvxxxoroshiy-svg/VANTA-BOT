@@ -31,10 +31,10 @@ bound to owner, conversation, unique message context, and role. Message reads,
 archive search, reply recovery, memory source verification, and message-embedding
 retrieval decrypt at the repository boundary.
 
-New episodic-memory summaries, verbatim evidence, interpretations, lifecycle
-notes/evidence, relationship summaries, communication observations, boundaries,
-and relationship-episode descriptions/evidence/interpretations are also encrypted
-before persistence. Their owner and stable record/field identity are included in
+New Telegram username and first-name profile fields, episodic-memory summaries,
+verbatim evidence, interpretations, lifecycle notes/evidence, relationship
+summaries, communication observations, boundaries, and relationship-episode
+descriptions/evidence/interpretations are also encrypted before persistence. Their owner and stable record/field identity are included in
 associated data. Repository reads decrypt these fields only after owner-scoped
 queries. Legacy plaintext records remain readable during the staged migration.
 
@@ -49,8 +49,10 @@ secure production deployment.
 
 The current implementation does **not** yet encrypt every private or derived
 store. Do not claim full private-data-at-rest encryption or deploy production
-until all legacy messages, memories, relationships, and embedding indexes have
-been backfilled, and restore/rotation drills are completed and tested. Encryption keys remain external to the database.
+until all legacy messages, account display fields, memories, relationships, and
+embedding indexes have been backfilled, Telegram identifiers have an approved
+database-level protection and retention design, and restore/rotation drills are
+completed and tested. Encryption keys remain external to the database.
 
 
 ## Legacy conversation backfill
@@ -63,8 +65,8 @@ vanta-encrypt-legacy-private-data --backup-confirmed --batch-size 250
 ```
 
 The command encrypts legacy messages, episodic memories and lifecycle evidence,
-relationship profiles and episodes, and message/memory embedding vectors and
-digests in bounded committed pages. It prints aggregate row counts only and never
+relationship profiles and episodes, Telegram username/first-name profile fields,
+and message/memory embedding vectors and digests in bounded committed pages. It prints aggregate row counts only and never
 logs private content. Re-running it is idempotent: already-encrypted envelopes
 are skipped. Create and verify backups before running it; production remains
 blocked until a full audit and restore/rollback drill succeeds.
@@ -73,13 +75,11 @@ blocked until a full audit and restore/rollback drill succeeds.
 ## Remaining release gate
 
 Field encryption now covers message text, episodic-memory text, memory-event
-notes/evidence, relationship profile/episode text, and new derived embedding
-vectors/digests. The backfill command covers those same tables in bounded,
-idempotent pages.
+notes/evidence, relationship profile/episode text, Telegram username/first-name
+profile fields, and derived embedding vectors/digests. The backfill command covers
+those same private tables in bounded, idempotent pages.
 
 The following still require explicit protection before production:
-- Telegram username and first-name profile fields, or removal of those fields
-  from persistence;
 - Telegram user/chat identifiers, protected by database-level encryption,
   least-privilege access, and a documented retention policy;
 - a completed backfill audit with row counts and authentication checks;
