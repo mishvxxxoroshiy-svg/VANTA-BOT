@@ -29,6 +29,8 @@ def test_general_topics_can_be_considered_for_shared_reflection(user, assistant)
         ("Мой день рождения 09.06.1994.", "Запомнила."),
         ("Меня зовут Михаил.", "Приятно познакомиться."),
         ("My password is correct-horse-battery-staple.", "I will not store that."),
+        ("A neighbor was diagnosed with cancer.", "That sounds difficult."),
+        ("Сосед потерял работу после конфликта с начальником.", "Понимаю."),
     ],
 )
 def test_personal_or_identifying_turns_are_excluded(user, assistant):
