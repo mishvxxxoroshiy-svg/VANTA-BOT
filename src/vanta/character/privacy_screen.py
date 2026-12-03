@@ -6,18 +6,15 @@ sensitive, or ambiguous, it is excluded from shared reflection entirely.
 
 import re
 
-_PRIVATE_CONTEXT_PATTERNS = (
+_SHARED_RISK_PATTERNS = (
     re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE),
     re.compile(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)"),
     re.compile(r"(?i)\b(?:my name is|i am called|my address|i live at|my phone|my email|"
                r"my password|my account number|my card number)\b"),
-    re.compile(r"(?i)\b(?:i|me|my|mine|we|our|ours|myself|ourselves)\b"),
-    re.compile(r"(?i)\b(?:я|мне|меня|мой|моя|моё|мои|мы|наш|наша|наши|"
-               r"сам|сама|у меня|мне пришлось|со мной)\b"),
     re.compile(r"(?i)\b(?:health|medical|diagnosis|medication|pregnan|therapy|"
-               r"salary|income|debt|bank|credit card|passport|national id|"
-               r"адрес|телефон|почт[аы]|парол[ьи]|паспорт|иин|ибан|карта|"
+               r"salary|income|debt|bank account|credit card|passport|national id|"
+               r"адрес|телефон|почт[аы]|парол[ьи]|паспорт|иин|ибан|банковская карта|"
                r"зарплат|доход|долг|кредит|болезн|диагноз|лекарств|лечение|"
                r"беремен|терапи|судим|арест|уголовн)\w*\b"),
     re.compile(r"(?i)\b(?:my (?:wife|husband|girlfriend|boyfriend|child|son|daughter|"
@@ -31,6 +28,12 @@ _PRIVATE_CONTEXT_PATTERNS = (
                r"пароль|секретный ключ|токен доступа|ключ доступа)\b"),
 )
 
+_USER_PERSONAL_PATTERNS = (
+    re.compile(r"(?i)\b(?:i|me|my|mine|we|our|ours|myself|ourselves)\b"),
+    re.compile(r"(?i)\b(?:я|мне|меня|мой|моя|моё|мои|мы|наш|наша|наши|"
+               r"сам|сама|у меня|мне пришлось|со мной)\b"),
+)
+
 _NAME_INTRODUCERS = re.compile(
     r"(?i)\b(?:my name is|меня зовут|его зовут|её зовут|ее зовут|"
     r"познакомился с|познакомилась с|работаю в|живу в)\s+[А-ЯЁA-Z][\w-]+"
@@ -40,12 +43,17 @@ _NAME_INTRODUCERS = re.compile(
 def safe_for_shared_reflection(user_message: str, assistant_message: str) -> bool:
     """Return True only for turns with no obvious personal or identifying signals.
 
-    False means skip shared reflection; it does not mean the turn is unsafe for
-    ordinary private conversation processing.
+    User first-person language is conservatively excluded. Assistant first-person
+    wording is not itself personal data, but echoed identifiers and sensitive
+    material in either side of the turn exclude the whole turn.
     """
-    combined = f"{user_message}\n{assistant_message}".strip()
-    if not combined:
+    user_text = user_message.strip()
+    assistant_text = assistant_message.strip()
+    if not user_text or not assistant_text:
         return False
-    if _NAME_INTRODUCERS.search(combined):
+    if _NAME_INTRODUCERS.search(user_text):
         return False
-    return not any(pattern.search(combined) for pattern in _PRIVATE_CONTEXT_PATTERNS)
+    if any(pattern.search(user_text) for pattern in _USER_PERSONAL_PATTERNS):
+        return False
+    combined = f"{user_text}\n{assistant_text}"
+    return not any(pattern.search(combined) for pattern in _SHARED_RISK_PATTERNS)
