@@ -83,3 +83,17 @@ def test_first_person_relationship_emotion_can_be_considered_after_opt_in():
         "Моя девушка ушла, и я чувствую себя отвергнутым.",
         "Похоже, ты переживаешь боль и растерянность.",
     )
+
+
+def test_assistant_can_acknowledge_relationship_context_without_identifying_details():
+    assert safe_for_shared_reflection(
+        "Моя девушка ушла, и я чувствую себя отвергнутым.",
+        "Похоже, расставание с твоей девушкой вызвало боль и растерянность.",
+    )
+
+
+def test_assistant_echo_of_named_location_is_excluded():
+    assert not safe_for_shared_reflection(
+        "После переезда я чувствую одиночество.",
+        "Тебе тяжело адаптироваться в Алматы.",
+    )
