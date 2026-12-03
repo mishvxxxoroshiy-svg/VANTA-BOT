@@ -394,6 +394,25 @@ def _upgrade_sqlite_schema(connection) -> None:
             """
         )
 
+    if "character_development_events" in tables:
+        connection.exec_driver_sql(
+            """
+            CREATE TRIGGER IF NOT EXISTS character_development_events_no_update
+            BEFORE UPDATE ON character_development_events
+            BEGIN
+                SELECT RAISE(ABORT, 'VANTA development history is append-only');
+            END
+            """
+        )
+        connection.exec_driver_sql(
+            """
+            CREATE TRIGGER IF NOT EXISTS character_development_events_no_delete
+            BEFORE DELETE ON character_development_events
+            BEGIN
+                SELECT RAISE(ABORT, 'VANTA development history is append-only');
+            END
+            """)
+
 
 class Database:
     """Own the async engine and session factory for one application process."""
