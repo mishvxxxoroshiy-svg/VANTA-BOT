@@ -96,6 +96,53 @@ class DevelopmentResult(BaseModel):
     changed: bool
 
 
+def _proposal_echoes_source(
+    proposal: DevelopmentProposal, user_message: str, assistant_message: str
+) -> bool:
+    """Fail closed when a shared proposal repeats source-specific wording or names."""
+    source = f"{user_message} {assistant_message}"
+    source_words = list(re.finditer(r"[A-Za-zА-Яа-яЁё0-9_-]{3,}", source))
+    output = " ".join(
+        value or ""
+        for value in (
+            proposal.interest,
+            proposal.reflection,
+            proposal.rationale,
+            proposal.current_mood,
+            proposal.energy,
+            proposal.social_openness,
+            proposal.current_focus,
+        )
+    )
+    output_words = [
+        match.group(0).casefold()
+        for match in re.finditer(r"[A-Za-zА-Яа-яЁё0-9_-]{3,}", output)
+    ]
+    output_set = set(output_words)
+
+    # A capitalized source token away from a sentence boundary is treated as a
+    # possible proper name or named entity. It may not reappear in shared state.
+    for match in source_words:
+        token = match.group(0)
+        prefix = source[:match.start()].rstrip()
+        if token[:1].isupper() and prefix and prefix[-1] not in ".!?":
+            if token.casefold() in output_set:
+                return True
+
+    # Reject copied source-specific three-token sequences, even if the model
+    # removes quotation marks or changes punctuation.
+    source_tokens = [match.group(0).casefold() for match in source_words]
+    for index in range(max(0, len(source_tokens) - 2)):
+        phrase = source_tokens[index : index + 3]
+        if all(token in output_set for token in phrase):
+            return True
+
+    # Numbers are never needed for a generalized emotional principle.
+    source_numbers = set(re.findall(r"\\d+", source))
+    output_numbers = set(re.findall(r"\\d+", output))
+    return bool(source_numbers & output_numbers)
+
+
 class DevelopmentEngine:
     """Reflect on opted-in turns and evolve only VANTA-owned generalized state."""
 
@@ -187,6 +234,12 @@ class DevelopmentEngine:
         try:
             proposal = DevelopmentProposal.model_validate(json.loads(raw))
         except (json.JSONDecodeError, ValidationError):
+            proposal = DevelopmentProposal()
+
+        # The proposal is checked against its exact private inputs after model
+        # generation. Prompt instructions alone cannot prevent a model from
+        # echoing a name, a distinctive phrase, or a numeric detail.
+        if _proposal_echoes_source(proposal, user_message, assistant_message):
             proposal = DevelopmentProposal()
 
         return self.apply(proposal, state)
