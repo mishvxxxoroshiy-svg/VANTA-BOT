@@ -125,9 +125,13 @@ def _proposal_echoes_source(
     for match in source_words:
         token = match.group(0)
         prefix = source[:match.start()].rstrip()
-        if token[:1].isupper() and prefix and prefix[-1] not in ".!?":
-            if token.casefold() in output_set:
-                return True
+        if (
+            token[:1].isupper()
+            and prefix
+            and prefix[-1] not in ".!?"
+            and token.casefold() in output_set
+        ):
+            return True
 
     # Reject copied source-specific three-token sequences, even if the model
     # removes quotation marks or changes punctuation.
