@@ -1,14 +1,16 @@
 """Tests for user-isolated Telegram message history."""
 
 import pytest
+from sqlalchemy import select
 
-from vanta.infrastructure.database import create_database
+from vanta.infrastructure.database import MessageRecord, create_database
 from vanta.infrastructure.repositories import (
     append_message,
     ensure_user,
     get_or_create_conversation,
     load_recent_messages,
 )
+from vanta.security.encryption import FieldCipher
 
 
 @pytest.fixture
@@ -426,5 +428,48 @@ async def test_configured_field_cipher_encrypts_message_rows_and_preserves_owner
                 telegram_chat_id=9007,
             )
             assert [item.content for item in history] == ["личная эмоциональная история"]
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+async def test_configured_cipher_encrypts_messages_at_rest_and_decrypts_history(tmp_path):
+    cipher = FieldCipher(keys={"test": b"x" * 32}, active_key_id="test")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'encrypted-history.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        async with db.sessions() as session:
+            conversation = await get_or_create_conversation(
+                session,
+                authenticated_telegram_user_id=303,
+                telegram_chat_id=9903,
+                chat_type="private",
+            )
+            await append_message(
+                session,
+                authenticated_telegram_user_id=303,
+                conversation_id=conversation.id,
+                role="user",
+                content="Это личный текст, который не должен лежать открыто.",
+                telegram_message_id=77,
+            )
+            await session.commit()
+
+        async with db.sessions() as session:
+            stored = await session.scalar(select(MessageRecord))
+            assert stored is not None
+            assert stored.content.startswith("v1:test:")
+            assert "личный текст" not in stored.content
+
+        async with db.sessions() as session:
+            restored = await load_recent_messages(
+                session,
+                authenticated_telegram_user_id=303,
+                telegram_chat_id=9903,
+            )
+            assert restored[0].content == "Это личный текст, который не должен лежать открыто."
     finally:
         await db.close()
