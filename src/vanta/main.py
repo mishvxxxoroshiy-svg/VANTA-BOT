@@ -13,6 +13,7 @@ from vanta.infrastructure.database import create_database
 from vanta.models.base import LLMProvider
 from vanta.security.encryption import FieldCipher
 from vanta.models.factory import create_model_provider
+from vanta.security.encryption import EncryptionConfigurationError, FieldCipher
 
 logger = logging.getLogger(__name__)
 
