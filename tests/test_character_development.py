@@ -332,3 +332,35 @@ async def test_withdrawing_consent_does_not_revert_vantas_shared_identity(databa
     assert persisted.dormant_interests == ["история музыки"]
     assert persisted.recent_self_reflection == "не делать поспешных выводов"
     assert persisted.current_mood == "спокойная"
+
+
+@pytest.mark.asyncio
+async def test_private_turn_is_blocked_before_it_reaches_reflection_provider():
+    provider = _CapturingProvider()
+    state = CharacterState(active_interests=["астрономия"])
+
+    result = await DevelopmentEngine().reflect(
+        provider,
+        user_message="Моя девушка живёт в Алматы.",
+        assistant_message="Понимаю, это важно для тебя.",
+        state=state,
+    )
+
+    assert provider.request is None
+    assert result.changed is False
+    assert result.state == state
+    assert result.proposal.decision is DevelopmentDecision.NO_CHANGE
+
+
+@pytest.mark.asyncio
+async def test_general_non_personal_turn_can_reach_reflection_provider():
+    provider = _CapturingProvider()
+
+    await DevelopmentEngine().reflect(
+        provider,
+        user_message="Почему научные теории должны допускать опровержение?",
+        assistant_message="Это связано с проверяемостью гипотез.",
+        state=CharacterState(),
+    )
+
+    assert provider.request is not None
