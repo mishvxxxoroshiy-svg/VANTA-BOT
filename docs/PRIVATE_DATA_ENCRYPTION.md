@@ -25,32 +25,31 @@ them. Back up the keyring separately from the database.
 
 ## Current implementation boundary
 
-The AES-256-GCM field cipher is wired into the conversation-message persistence
-boundary. With a configured keyring, new message writes are encrypted before
-SQL persistence; history, archive search, and message-embedding source reads
-decrypt only after owner-scoped queries. Associated data binds the ciphertext
-to the authenticated owner, conversation, unique message-row context, and role.
-Moving a ciphertext to a different owner, conversation, row, or role fails
-authentication. Legacy plaintext message rows remain readable during the staged
-migration window.
+The AES-256-GCM `FieldCipher` primitive is injected through SQLAlchemy sessions.
+New conversation messages are encrypted before persistence with associated data
+bound to owner, conversation, unique message context, and role. Message reads,
+archive search, reply recovery, memory source verification, and message-embedding
+retrieval decrypt at the repository boundary.
 
-Configure the deployment with `APP_ENV`, `VANTA_ENCRYPTION_KEYS`, and
-`VANTA_ACTIVE_ENCRYPTION_KEY_ID`. Development can run without a keyring for
-local work, but those writes are plaintext and must not contain real user data.
-Production startup is deliberately blocked while any private store or derived
-index remains unencrypted.
+New episodic-memory summaries, verbatim evidence, interpretations, lifecycle
+notes/evidence, relationship summaries, communication observations, boundaries,
+and relationship-episode descriptions/evidence/interpretations are also encrypted
+before persistence. Their owner and stable record/field identity are included in
+associated data. Repository reads decrypt these fields only after owner-scoped
+queries. Legacy plaintext records remain readable during the staged migration.
 
-Still outstanding before production:
-- episodic memory summaries, evidence, interpretations, and memory-event audit
-  text;
-- relationship summaries, boundaries, observations, and relationship episodes;
-- message and memory embedding vectors (and any derived cache containing them);
-- bounded, restartable backfill of existing plaintext records and a verified
-  restore/rollback drill;
-- key rotation tests against the actual repository layer.
+The runtime accepts `APP_ENV`, `VANTA_ENCRYPTION_KEYS`, and
+`VANTA_ACTIVE_ENCRYPTION_KEY_ID`. In development, an absent keyring produces a
+warning and preserves the existing local workflow. Production startup remains
+intentionally blocked because legacy backfills and derived embedding indexes
+(vector payloads and content hashes) are not yet fully encrypted and verified.
+This prevents a partially encrypted installation from being mistaken for a
+secure production deployment.
 
-Do not claim private-data encryption is complete or deploy VANTA in production
-until every item above is implemented, tested, backfilled, and verified.
+The current implementation does **not** yet encrypt every private or derived
+store. Do not claim full private-data-at-rest encryption or deploy production
+until the remaining indexes, legacy backfills, and restore/rotation drills are
+completed and tested. Encryption keys remain external to the database.
 
 
 ## Legacy conversation backfill
