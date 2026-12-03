@@ -510,15 +510,51 @@ async def save_relationship_profile(
             session.add(item)
 
         item.signal = episode.signal.value
-        item.event_description = episode.event_description
-        item.observed_user_response = episode.observed_user_response
-        item.evidence_text = episode.evidence_text
+        item.event_description = seal_private_text(
+            session,
+            episode.event_description,
+            context=_relationship_context(telegram_user_id, episode.episode_id, "event_description"),
+        )
+        item.observed_user_response = (
+            seal_private_text(
+                session,
+                episode.observed_user_response,
+                context=_relationship_context(telegram_user_id, episode.episode_id, "observed_user_response"),
+            )
+            if episode.observed_user_response is not None
+            else None
+        )
+        item.evidence_text = (
+            seal_private_text(
+                session,
+                episode.evidence_text,
+                context=_relationship_context(telegram_user_id, episode.episode_id, "evidence_text"),
+            )
+            if episode.evidence_text is not None
+            else None
+        )
         item.evidence_actor = episode.evidence_actor
         item.source_message_id = episode.source_message_id
-        item.vanta_interpretation = episode.vanta_interpretation
+        item.vanta_interpretation = (
+            seal_private_text(
+                session,
+                episode.vanta_interpretation,
+                context=_relationship_context(telegram_user_id, episode.episode_id, "vanta_interpretation"),
+            )
+            if episode.vanta_interpretation is not None
+            else None
+        )
         item.interpretation_confidence = episode.interpretation_confidence.value
         item.unresolved = episode.unresolved
-        item.revision_note = episode.revision_note
+        item.revision_note = (
+            seal_private_text(
+                session,
+                episode.revision_note,
+                context=_relationship_context(telegram_user_id, episode.episode_id, "revision_note"),
+            )
+            if episode.revision_note is not None
+            else None
+        )
         item.occurred_at = episode.occurred_at
 
     await session.flush()
