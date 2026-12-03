@@ -61,15 +61,10 @@ def _require_cipher(session: AsyncSession) -> None:
         raise RuntimeError("Private-data backfill requires a configured FieldCipher.")
 
 
-def _page_result(records, changed: int) -> tuple[int, str, bool]:
-    cursor = records[-1].memory_id if records and hasattr(records[-1], "memory_id") else ""
-    if records and hasattr(records[-1], "event_id"):
-        cursor = records[-1].event_id
-    if records and hasattr(records[-1], "episode_id"):
-        cursor = records[-1].episode_id
-    if records and hasattr(records[-1], "telegram_user_id"):
-        cursor = str(records[-1].telegram_user_id)
-    return changed, cursor, len(records) > 0
+def _validate_batch_size(batch_size: int) -> None:
+    if batch_size < 1 or batch_size > 1_000:
+        raise ValueError("batch_size must be between 1 and 1000.")
+
 
 
 async def encrypt_legacy_memories_page(
@@ -77,6 +72,7 @@ async def encrypt_legacy_memories_page(
 ) -> tuple[int, str, bool]:
     """Encrypt one keyset page of episodic-memory text fields."""
     _require_cipher(session)
+    _validate_batch_size(batch_size)
     records = list((await session.scalars(
         select(EpisodicMemoryRecord)
         .where(EpisodicMemoryRecord.memory_id > after_memory_id)
