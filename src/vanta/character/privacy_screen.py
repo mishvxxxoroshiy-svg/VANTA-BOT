@@ -12,14 +12,16 @@ _SHARED_RISK_PATTERNS = (
     re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)"),
     re.compile(r"(?i)\b(?:my name is|i am called|my address|i live at|my phone|my email|"
                r"my password|my account number|my card number)\b"),
-    re.compile(r"(?i)\b(?:health|medical|diagnosis|medication|pregnan|therapy|"
+    re.compile(r"(?i)\b(?:health|medical|diagnosis|medication|pregnan|therapy|cancer|tumou?r|hiv|aids|depress|anxiety|addiction|suicid|"
                r"salary|income|debt|bank account|credit card|passport|national id|"
                r"адрес|телефон|почт[аы]|парол[ьи]|паспорт|иин|ибан|банковская карта|"
-               r"зарплат|доход|долг|кредит|болезн|диагноз|лекарств|лечение|"
+               r"зарплат|доход|долг|кредит|болезн|диагноз|лекарств|лечение|рак|онколог|депресси|тревожн|зависимост|суицид|"
                r"беремен|терапи|судим|арест|уголовн)\w*\b"),
     re.compile(r"(?i)\b(?:my (?:wife|husband|girlfriend|boyfriend|child|son|daughter|"
                r"mother|father|friend)|моя (?:девушка|жена|мать|мама|подруга)|"
                r"мой (?:парень|муж|отец|папа|друг|сын)|"
+               r"colleague|coworker|boss|neighbor|roommate|friend|"
+               r"коллег[аеи]|начальник|сосед[а-яё]*|знаком(?:ый|ая|ые)|сослуживец|работодатель|"
                r"девушк[аеи]|жен[аые]|муж[аья]|реб[её]нок|сын|доч[ьери]|"
                r"мам[аые]|пап[аые]|подруг[аеи]|друг[аеи])\b"),
     re.compile(r"(?i)\b(?:born on|date of birth|dob|родил(?:ся|ась)|дата рождения|"
