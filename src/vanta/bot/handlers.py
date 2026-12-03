@@ -12,6 +12,7 @@ from vanta.character.context import CharacterContext, ConversationTurn
 from vanta.character.core import CharacterCore
 from vanta.character.development import DevelopmentEngine
 from vanta.character.growth import format_growth_report, format_learning_status
+from vanta.character.privacy_screen import safe_for_shared_reflection
 from vanta.config import Settings
 from vanta.infrastructure.database import Database
 from vanta.infrastructure.repositories import (
@@ -745,7 +746,14 @@ def create_router(
                 may_contribute = await character_contribution_enabled(
                     session, telegram_user_id=user.id
                 )
-            if may_contribute and private_chat and provider is not None and model_generated and is_text_message:
+            if (
+                may_contribute
+                and private_chat
+                and provider is not None
+                and model_generated
+                and is_text_message
+                and safe_for_shared_reflection(user_text, reply_text)
+            ):
                 result = await DevelopmentEngine().reflect(
                     provider,
                     user_message=user_text,
