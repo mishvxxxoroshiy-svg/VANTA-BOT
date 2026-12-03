@@ -253,7 +253,11 @@ async def load_recent_messages(
             .limit(limit)
         )
     ).all()
-    return list(reversed(records))
+    decoded = [
+        reveal_message(session, record, owner_id=authenticated_telegram_user_id)
+        for record in records
+    ]
+    return list(reversed(decoded))
 
 
 
