@@ -6,7 +6,7 @@ Status: architecture proposal. No DARK ATLAS integration is active until the web
 
 VANTA is a persistent character present throughout DARK ATLAS, not a chat page hidden behind a button. The website shell should mount one persistent VANTA client component across routes. On desktop it can appear as a small animated character near the lower edge; on mobile it should become a compact, non-obstructive floating presence. Opening the conversation must not navigate away from the current investigation or lose page context.
 
-The visual character is intentionally unspecified here. Animation, model, voice, and final appearance are a later design phase.
+The visual identity is now approved and fixed. The canonical portrait and immutable appearance specification are recorded in `docs/CANONICAL_IDENTITY.md`. Preserve the same recognizable face across Telegram, DARK ATLAS, avatars, animation, and promotional imagery; change presentation, not identity.
 
 ## One character, multiple interfaces
 
