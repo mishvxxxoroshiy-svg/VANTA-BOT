@@ -27,16 +27,19 @@ async def main() -> None:
             "Do not expose private VANTA storage until every private repository is encrypted."
         )
 
+    has_encryption_keys = settings.vanta_encryption_keys is not None
+    has_active_key_id = bool(settings.vanta_active_encryption_key_id)
+    if has_encryption_keys != has_active_key_id:
+        raise RuntimeError(
+            "Configure both VANTA_ENCRYPTION_KEYS and VANTA_ACTIVE_ENCRYPTION_KEY_ID, "
+            "or leave both unset in development."
+        )
+
     field_cipher = None
-    if settings.vanta_encryption_keys and settings.vanta_active_encryption_key_id:
+    if has_encryption_keys and has_active_key_id:
         field_cipher = FieldCipher.from_environment_values(
             settings.vanta_encryption_keys.get_secret_value(),
             settings.vanta_active_encryption_key_id,
-        )
-    elif settings.app_environment == "production":
-        raise RuntimeError(
-            "Production startup blocked: configure VANTA_ENCRYPTION_KEYS and "
-            "VANTA_ACTIVE_ENCRYPTION_KEY_ID before storing private conversations."
         )
     else:
         logger.warning(
