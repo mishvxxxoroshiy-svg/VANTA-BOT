@@ -101,11 +101,12 @@ class DevelopmentEngine:
         assistant_message: str,
         state: CharacterState,
         development_history: tuple[str, ...] = (),
+        consent: bool = False,
     ) -> DevelopmentResult:
         """Ask the model for a privacy-safe proposal, then apply bounded decisions."""
-        # Defense in depth: never send an obviously private turn to the reflection model,
-        # even if an upstream caller accidentally skips the contribution privacy gate.
-        if not safe_for_shared_reflection(user_message, assistant_message):
+        # Consent is enforced here as well as by the calling handler. This prevents
+        # future API callers from accidentally treating private empathy as shared learning.
+        if not consent or not safe_for_shared_reflection(user_message, assistant_message):
             return self.apply(DevelopmentProposal(), state)
 
         reflection_data = {
