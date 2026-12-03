@@ -513,3 +513,53 @@ async def test_encrypted_archive_search_uses_decrypted_owner_scoped_content(tmp_
         assert found[0].content == "воспоминание о море"
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_message_ciphertext_cannot_be_moved_between_records(tmp_path):
+    from vanta.security.encryption import EncryptedValueError, FieldCipher
+
+    cipher = FieldCipher(keys={"test": b"z" * 32}, active_key_id="test")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'cipher-context.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        async with db.sessions() as session:
+            conversation = await get_or_create_conversation(
+                session,
+                authenticated_telegram_user_id=909,
+                telegram_chat_id=9009,
+                chat_type="private",
+            )
+            await append_message(
+                session,
+                authenticated_telegram_user_id=909,
+                conversation_id=conversation.id,
+                role="user",
+                content="first secret",
+            )
+            await append_message(
+                session,
+                authenticated_telegram_user_id=909,
+                conversation_id=conversation.id,
+                role="user",
+                content="second secret",
+            )
+            await session.commit()
+
+        async with db.sessions() as session:
+            records = list((await session.scalars(select(MessageRecord).order_by(MessageRecord.id))).all())
+            records[1].content = records[0].content
+            await session.commit()
+
+        async with db.sessions() as session:
+            with pytest.raises(EncryptedValueError):
+                await load_recent_messages(
+                    session,
+                    authenticated_telegram_user_id=909,
+                    telegram_chat_id=9009,
+                )
+    finally:
+        await db.close()
