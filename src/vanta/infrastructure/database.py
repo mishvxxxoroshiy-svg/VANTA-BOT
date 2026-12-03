@@ -411,7 +411,8 @@ def _upgrade_sqlite_schema(connection) -> None:
             BEGIN
                 SELECT RAISE(ABORT, 'VANTA development history is append-only');
             END
-            """)
+            """
+        )
 
 
 class Database:
