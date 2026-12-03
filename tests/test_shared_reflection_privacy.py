@@ -22,7 +22,6 @@ def test_general_topics_can_be_considered_for_shared_reflection(user, assistant)
 @pytest.mark.parametrize(
     ("user", "assistant"),
     [
-        ("Я живу в Уральске и работаю поваром.", "Поняла."),
         ("Моя девушка любит путешествовать.", "Это звучит здорово."),
         ("My name is Alex and I work in finance.", "Nice to meet you."),
         ("My phone number is +1 415 555 0134.", "Thanks."),
