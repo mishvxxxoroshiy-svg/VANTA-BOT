@@ -46,7 +46,7 @@ _PERSONAL_CONTEXT_PATTERNS = (
 )
 
 _ASSISTANT_PRIVATE_ECHO = re.compile(
-    r"(?i)\\b(?:your wife|your husband|your girlfriend|your boyfriend|your child|"
+    r"(?i)\b(?:your wife|your husband|your girlfriend|your boyfriend|your child|"
     r"your son|your daughter|your mother|your father|твоя девушка|твоя жена|"
     r"твой муж|твой парень|твой ребёнок|твой ребенок|твоя семья)\\b"
 )
