@@ -28,6 +28,8 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from vanta.security.encryption import FieldCipher
+
 
 def utc_now() -> datetime:
     """Return an aware UTC timestamp."""
@@ -418,10 +420,13 @@ def _upgrade_sqlite_schema(connection) -> None:
 class Database:
     """Own the async engine and session factory for one application process."""
 
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(self, engine: AsyncEngine, field_cipher: FieldCipher | None = None) -> None:
         self.engine = engine
         self.sessions = async_sessionmaker(
-            engine, class_=AsyncSession, expire_on_commit=False
+            engine,
+            class_=AsyncSession,
+            expire_on_commit=False,
+            info={"field_cipher": field_cipher},
         )
 
     async def initialize(self) -> None:
@@ -435,7 +440,9 @@ class Database:
         await self.engine.dispose()
 
 
-def create_database(database_url: str) -> Database:
+def create_database(
+    database_url: str, *, field_cipher: FieldCipher | None = None
+) -> Database:
     """Create a database adapter and prepare a local SQLite parent directory."""
     if database_url.startswith("sqlite+aiosqlite:///"):
         raw_path = database_url.removeprefix("sqlite+aiosqlite:///")
@@ -454,4 +461,4 @@ def create_database(database_url: str) -> Database:
             cursor.execute("PRAGMA foreign_keys=ON")
             cursor.close()
 
-    return Database(engine)
+    return Database(engine, field_cipher=field_cipher)
