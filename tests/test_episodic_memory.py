@@ -633,3 +633,83 @@ async def test_private_memory_fields_are_encrypted_and_decrypted_for_owner(tmp_p
         assert events[0].evidence_text == "После разговора я почувствовал облегчение и грусть."
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_private_embedding_vectors_and_hashes_are_encrypted(tmp_path):
+    from sqlalchemy import select
+
+    from vanta.infrastructure.database import MemoryEmbeddingRecord
+    from vanta.security.encryption import FieldCipher
+
+    cipher = FieldCipher(keys={"vector-key": b"e" * 32}, active_key_id="vector-key")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'encrypted-vectors.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        source_id = await create_source_message(
+            db, 1401, "Я хочу научиться лучше понимать сложные чувства."
+        )
+        async with db.sessions() as session:
+            await save_message_embedding(
+                session,
+                authenticated_telegram_user_id=1401,
+                message_id=source_id,
+                vector=[1.0, 0.0, 0.0],
+                provider="test",
+                model="private-test",
+            )
+            memory = await save_memory(
+                session,
+                EpisodicMemory(
+                    telegram_user_id=1401,
+                    source_message_id=source_id,
+                    memory_kind=MemoryKind.IMPORTANT_EVENT,
+                    actor=MemoryActor.USER,
+                    event_summary="Желание глубже понимать эмоции.",
+                    evidence_text="Я хочу научиться лучше понимать сложные чувства.",
+                ),
+                authenticated_telegram_user_id=1401,
+            )
+            await save_memory_embedding(
+                session,
+                authenticated_telegram_user_id=1401,
+                memory_id=memory.memory_id,
+                vector=[0.0, 1.0, 0.0],
+                provider="test",
+                model="private-test",
+            )
+            await session.commit()
+            memory_id = memory.memory_id
+
+        async with db.sessions() as session:
+            message_vector = await session.scalar(select(MessageEmbeddingRecord))
+            memory_vector = await session.scalar(select(MemoryEmbeddingRecord))
+            assert message_vector.content_hash.startswith("v1:vector-key:")
+            assert isinstance(message_vector.vector, str)
+            assert message_vector.vector.startswith("v1:vector-key:")
+            assert memory_vector.content_hash.startswith("v1:vector-key:")
+            assert isinstance(memory_vector.vector, str)
+            assert memory_vector.vector.startswith("v1:vector-key:")
+
+        async with db.sessions() as session:
+            messages = await search_messages_semantic(
+                session,
+                authenticated_telegram_user_id=1401,
+                query_vector=[1.0, 0.0, 0.0],
+                model="private-test",
+                minimum_similarity=0.9,
+            )
+            memories = await search_memories_semantic(
+                session,
+                authenticated_telegram_user_id=1401,
+                query_vector=[0.0, 1.0, 0.0],
+                model="private-test",
+                minimum_similarity=0.9,
+            )
+        assert [item.id for item, _score in messages] == [source_id]
+        assert [item.memory_id for item, _score in memories] == [memory_id]
+    finally:
+        await db.close()
