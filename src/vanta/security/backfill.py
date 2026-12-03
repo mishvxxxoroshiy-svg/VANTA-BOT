@@ -12,6 +12,7 @@ from vanta.infrastructure.database import (
     MessageRecord,
     RelationshipEpisodeRecord,
     RelationshipProfileRecord,
+    UserRecord,
 )
 from vanta.security.private_fields import (
     message_ciphertext,
@@ -276,3 +277,37 @@ async def encrypt_legacy_memory_embeddings_page(
         changed += int(row_changed)
     await session.commit()
     return changed, (records[-1].memory_id if records else after_memory_id), len(records) == batch_size
+
+
+
+async def encrypt_legacy_user_profiles_page(
+    session: AsyncSession, *, after_owner_id: int = 0, batch_size: int = 250
+) -> tuple[int, int, bool]:
+    """Encrypt one keyset page of legacy Telegram username and first-name fields."""
+    _require_cipher(session)
+    _validate_batch_size(batch_size)
+    records = list((await session.scalars(
+        select(UserRecord)
+        .where(UserRecord.telegram_user_id > after_owner_id)
+        .order_by(UserRecord.telegram_user_id)
+        .limit(batch_size)
+    )).all())
+    changed = 0
+    for record in records:
+        row_changed = False
+        for field in ("username", "first_name"):
+            value = getattr(record, field)
+            if value is not None and not value.startswith("v1:"):
+                setattr(
+                    record,
+                    field,
+                    seal_private_text(
+                        session,
+                        value,
+                        context=f"user_profile:{record.telegram_user_id}:{field}",
+                    ),
+                )
+                row_changed = True
+        changed += int(row_changed)
+    await session.commit()
+    return changed, (records[-1].telegram_user_id if records else after_owner_id), len(records) == batch_size
