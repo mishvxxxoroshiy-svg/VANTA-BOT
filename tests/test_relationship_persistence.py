@@ -121,3 +121,62 @@ async def test_relationship_episode_rejects_nonverbatim_source_quote(database):
                 session, profile, authenticated_telegram_user_id=101
             )
         await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_relationship_profile_and_episode_fields_are_encrypted(tmp_path):
+    from sqlalchemy import select
+
+    from vanta.infrastructure.database import RelationshipEpisodeRecord, RelationshipProfileRecord
+    from vanta.security.encryption import FieldCipher
+
+    cipher = FieldCipher(keys={"relation-key": b"r" * 32}, active_key_id="relation-key")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'encrypted-relationships.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        source_id = await source_message(db, 1301, "Мне было больно и одиноко.")
+        profile = RelationshipEngine().create_profile("1301")
+        profile.relationship_summary = "Важен спокойный и честный разговор."
+        profile.communication_observations = ["При сильной обиде нужно время."]
+        profile.boundaries = ["Не обесценивать чувства."]
+        profile = RelationshipEngine().record_episode(
+            profile,
+            telegram_user_id="1301",
+            signal=RelationshipSignal.CONFLICT,
+            event_description="Возникло эмоционально трудное разногласие.",
+            observed_user_response="Мне было больно и одиноко.",
+            evidence_text="Мне было больно и одиноко.",
+            evidence_actor="user",
+            source_message_id=source_id,
+            vanta_interpretation="Возможно, человеку требовалось признание переживания.",
+            interpretation_confidence=InterpretationConfidence.MODERATE,
+            unresolved=True,
+        )
+        async with db.sessions() as session:
+            await save_relationship_profile(
+                session, profile, authenticated_telegram_user_id=1301
+            )
+            await session.commit()
+
+        async with db.sessions() as session:
+            stored_profile = await session.get(RelationshipProfileRecord, 1301)
+            stored_episode = await session.scalar(select(RelationshipEpisodeRecord))
+            assert stored_profile.relationship_summary.startswith("v1:relation-key:")
+            assert stored_profile.communication_observations[0].startswith("v1:relation-key:")
+            assert stored_episode.event_description.startswith("v1:relation-key:")
+            assert stored_episode.evidence_text.startswith("v1:relation-key:")
+
+        async with db.sessions() as session:
+            restored = await load_relationship_profile(session, 1301)
+        assert restored.relationship_summary == "Важен спокойный и честный разговор."
+        assert restored.communication_observations == ["При сильной обиде нужно время."]
+        assert restored.boundaries == ["Не обесценивать чувства."]
+        assert restored.episodes[0].evidence_text == "Мне было больно и одиноко."
+        assert restored.episodes[0].vanta_interpretation == (
+            "Возможно, человеку требовалось признание переживания."
+        )
+    finally:
+        await db.close()
