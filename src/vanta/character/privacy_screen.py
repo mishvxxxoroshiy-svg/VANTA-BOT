@@ -69,11 +69,11 @@ def safe_for_shared_reflection(user_message: str, assistant_message: str) -> boo
     assistant_text = assistant_message.strip()
     if not user_text or not assistant_text:
         return False
-    if _NAME_INTRODUCERS.search(user_text):
+    combined = f"{user_text}\n{assistant_text}"
+    if _NAME_INTRODUCERS.search(combined):
         return False
     if any(pattern.search(user_text) for pattern in _PERSONAL_CONTEXT_PATTERNS):
         return False
-    combined = f"{user_text}\n{assistant_text}"
     if _LOCATION_DISCLOSURE.search(combined):
         return False
     return not any(pattern.search(combined) for pattern in _SHARED_RISK_PATTERNS)
