@@ -32,9 +32,6 @@ _SHARED_RISK_PATTERNS = (
         r"родился в|родилась в|мой день рождения)\b"
     ),
     re.compile(
-        r"\b(?:в|из|около|рядом с|at|in|from|near)\s+[А-ЯЁA-Z][\w-]+"
-    ),
-    re.compile(
         r"(?i)\b(?:password|secret key|api key|access token|"
         r"пароль|секретный ключ|токен доступа|ключ доступа)\b"
     ),
@@ -49,16 +46,16 @@ _PERSONAL_CONTEXT_PATTERNS = (
 )
 
 _LOCATION_DISCLOSURE = re.compile(
-    r"(?i)\\b(?:из|я из|from|based in|i live in|lives in|at|near|в городе|в районе)"
-    r"\\s+[А-ЯЁA-Z][\\w-]+"
+    r"(?i)\b(?:из|я из|from|based in|i live in|lives in|at|near|в городе|в районе)"
+    r"\s+[А-ЯЁA-Z][\w-]+"
 )
 
 _ASSISTANT_PRIVATE_ECHO = re.compile(
-    r"(?i)\\b(?:your wife|your husband|your girlfriend|your boyfriend|your child|"
+    r"(?i)\b(?:your wife|your husband|your girlfriend|your boyfriend|your child|"
     r"your son|your daughter|your mother|your father|твоя девушка|твоя жена|"
     r"твой муж|твой парень|твой ребёнок|твой ребенок|твоя семья|"
     r"you live in|your partner lives in|ты живёшь в|ты живешь в|"
-    r"твоя девушка живёт в|твоя девушка живет в)\\s*(?:[А-ЯЁA-Z][\\w-]+)?\\b"
+    r"твоя девушка живёт в|твоя девушка живет в)\b"
 )
 
 _NAME_INTRODUCERS = re.compile(
