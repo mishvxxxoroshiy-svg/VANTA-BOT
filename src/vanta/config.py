@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
     database_url: str = "sqlite+aiosqlite:///./data/vanta.db"
+    app_environment: str = Field(default="development", validation_alias="APP_ENV")
+    vanta_encryption_keys: SecretStr | None = Field(
+        default=None, validation_alias="VANTA_ENCRYPTION_KEYS"
+    )
+    vanta_active_encryption_key_id: str | None = Field(
+        default=None, validation_alias="VANTA_ACTIVE_ENCRYPTION_KEY_ID"
+    )
     allowed_telegram_user_ids_raw: str = Field(
         default="",
         validation_alias="ALLOWED_TELEGRAM_USER_IDS",
@@ -61,6 +68,14 @@ class Settings(BaseSettings):
             for item in self.allowed_telegram_user_ids_raw.split(",")
             if item.strip()
         ]
+
+    @field_validator("app_environment")
+    @classmethod
+    def normalize_environment(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"development", "test", "production"}:
+            raise ValueError("APP_ENV must be development, test, or production.")
+        return normalized
 
     @field_validator("llm_provider")
     @classmethod
