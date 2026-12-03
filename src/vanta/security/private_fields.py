@@ -1,4 +1,6 @@
-"""Helpers for owner-bound encryption of private SQL text fields."""
+"""Helpers for owner-bound encryption of private SQL text and derived values."""
+
+import json
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
@@ -28,6 +30,30 @@ def reveal_private_text(session: AsyncSession, value: str, *, context: str) -> s
         raise EncryptedValueError("Encrypted private data requires the configured keyring.")
     return cipher.decrypt(value, context=context)
 
+
+
+def seal_private_json(session: AsyncSession, value, *, context: str):
+    """Encrypt a JSON-compatible derived value, preserving legacy no-key dev mode."""
+    cipher = _cipher(session)
+    if cipher is None:
+        return value
+    return cipher.encrypt(
+        json.dumps(value, ensure_ascii=False, separators=(",", ":")),
+        context=context,
+    )
+
+
+def reveal_private_json(session: AsyncSession, value, *, context: str):
+    """Decrypt a JSON envelope or return a legacy JSON-native value."""
+    if not isinstance(value, str) or not value.startswith("v1:"):
+        return value
+    cipher = _cipher(session)
+    if cipher is None:
+        raise EncryptedValueError("Encrypted private data requires the configured keyring.")
+    try:
+        return json.loads(cipher.decrypt(value, context=context))
+    except (ValueError, TypeError) as exc:
+        raise EncryptedValueError("Encrypted private JSON could not be decoded.") from exc
 
 def reveal_message(session: AsyncSession, record, *, owner_id: int):
     """Decode a loaded message in memory without marking plaintext as a DB update."""
