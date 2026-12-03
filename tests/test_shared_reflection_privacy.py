@@ -11,6 +11,8 @@ from vanta.character.privacy_screen import safe_for_shared_reflection
         ("Расскажи о морских экосистемах и глубоководных источниках жизни.", "Интересная тема."),
         ("Почему возникают полярные сияния?", "Они связаны с взаимодействием солнечного ветра и магнитосферы."),
         ("What are the main theories about dark matter?", "There are several competing models."),
+        ("Я однажды задумался, почему люди по-разному понимают свободу.", "Это интересный философский вопрос."),
+        ("I once changed my mind after considering a counterargument.", "Changing a view after evidence is a useful intellectual habit."),
     ],
 )
 def test_general_topics_can_be_considered_for_shared_reflection(user, assistant):
@@ -31,6 +33,8 @@ def test_general_topics_can_be_considered_for_shared_reflection(user, assistant)
         ("My password is correct-horse-battery-staple.", "I will not store that."),
         ("A neighbor was diagnosed with cancer.", "That sounds difficult."),
         ("Сосед потерял работу после конфликта с начальником.", "Понимаю."),
+        ("Я живу в Уральске и работаю поваром.", "Поняла."),
+        ("I work as a paramedic.", "Thanks for sharing."),
     ],
 )
 def test_personal_or_identifying_turns_are_excluded(user, assistant):
@@ -46,6 +50,13 @@ def test_private_material_in_assistant_reply_also_excludes_turn():
 
 def test_empty_turn_is_not_eligible():
     assert not safe_for_shared_reflection("", "")
+
+
+def test_non_sensitive_first_person_experience_can_inform_general_reflection():
+    assert safe_for_shared_reflection(
+        "Я однажды понял, что уверенность и правота — не одно и то же.",
+        "Это полезное различие.",
+    )
 
 
 def test_assistant_first_person_voice_is_not_mistaken_for_user_private_data():
