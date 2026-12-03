@@ -59,7 +59,7 @@ After creating and verifying both a database backup and a separate keyring backu
 configure the two VANTA keyring environment variables and run:
 
 ```bash
-vanta-encrypt-legacy-messages --backup-confirmed --batch-size 250
+vanta-encrypt-legacy-private-data --backup-confirmed --batch-size 250
 ```
 
 The command encrypts legacy messages, episodic memories and lifecycle evidence,
