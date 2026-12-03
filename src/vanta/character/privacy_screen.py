@@ -45,12 +45,11 @@ _NAME_INTRODUCERS = re.compile(
 
 
 def safe_for_shared_reflection(user_message: str, assistant_message: str) -> bool:
-    """Return True only for turns with no obvious personal or identifying signals.
+    """Allow opted-in first-person emotional experience, not identifying or sensitive data.
 
-    First-person wording alone is not treated as identifying data: a non-sensitive
-    reflection or experience may yield a generalized lesson. Explicit life-context,
-    relationship, contact, financial, health, legal, and identifying signals remain
-    excluded. Assistant first-person wording is allowed unless it echoes private data.
+    The caller must enforce explicit account consent. This gate is not anonymization:
+    the development proposal must independently contain only a generalized pattern.
+    Third-party anecdotes, identifying details, and sensitive categories remain excluded.
     """
     user_text = user_message.strip()
     assistant_text = assistant_message.strip()
