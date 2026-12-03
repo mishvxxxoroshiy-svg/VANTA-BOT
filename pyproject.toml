@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
-vanta-encrypt-legacy-messages = "vanta.security.backfill_cli:main"
+vanta-encrypt-legacy-private-data = "vanta.security.backfill_cli:main"
 
 [project.optional-dependencies]
 dev = [
