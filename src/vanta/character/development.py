@@ -134,7 +134,7 @@ def _proposal_echoes_source(
     source_tokens = [match.group(0).casefold() for match in source_words]
     for index in range(max(0, len(source_tokens) - 2)):
         phrase = source_tokens[index : index + 3]
-        if all(token in output_set for token in phrase):
+        if any(output_words[pos : pos + 3] == phrase for pos in range(max(0, len(output_words) - 2))):
             return True
 
     # Numbers are never needed for a generalized emotional principle.
