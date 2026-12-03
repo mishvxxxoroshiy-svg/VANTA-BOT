@@ -355,32 +355,79 @@ async def load_relationship_profile(
         )
     ).all()
 
-    episodes = [
-        RelationshipEpisode(
-            episode_id=item.episode_id,
-            occurred_at=item.occurred_at,
-            signal=RelationshipSignal(item.signal),
-            event_description=item.event_description,
-            observed_user_response=item.observed_user_response,
-            evidence_text=item.evidence_text,
-            evidence_actor=item.evidence_actor,
-            source_message_id=item.source_message_id,
-            vanta_interpretation=item.vanta_interpretation,
-            interpretation_confidence=InterpretationConfidence(
-                item.interpretation_confidence
-            ),
-            unresolved=item.unresolved,
-            revision_note=item.revision_note,
+    relationship_summary = reveal_private_text(
+        session,
+        record.relationship_summary,
+        context=_relationship_context(telegram_user_id, "profile", "relationship_summary"),
+    ) if record.relationship_summary is not None else None
+    communication_observations = _decode_relationship_list(
+        session,
+        owner_id=telegram_user_id,
+        record_id="profile",
+        field="communication_observations",
+        values=record.communication_observations or [],
+    )
+    boundaries = _decode_relationship_list(
+        session,
+        owner_id=telegram_user_id,
+        record_id="profile",
+        field="boundaries",
+        values=record.boundaries or [],
+    )
+    if relationship_summary != record.relationship_summary:
+        set_committed_value(record, "relationship_summary", relationship_summary)
+    if communication_observations != record.communication_observations:
+        set_committed_value(record, "communication_observations", communication_observations)
+    if boundaries != record.boundaries:
+        set_committed_value(record, "boundaries", boundaries)
+
+    episodes = []
+    for item in episode_records:
+        decoded = {}
+        for field in (
+            "event_description",
+            "observed_user_response",
+            "evidence_text",
+            "vanta_interpretation",
+            "revision_note",
+        ):
+            value = getattr(item, field)
+            decoded[field] = (
+                reveal_private_text(
+                    session,
+                    value,
+                    context=_relationship_context(telegram_user_id, item.episode_id, field),
+                )
+                if value is not None
+                else None
+            )
+            if decoded[field] != value:
+                set_committed_value(item, field, decoded[field])
+        episodes.append(
+            RelationshipEpisode(
+                episode_id=item.episode_id,
+                occurred_at=item.occurred_at,
+                signal=RelationshipSignal(item.signal),
+                event_description=decoded["event_description"],
+                observed_user_response=decoded["observed_user_response"],
+                evidence_text=decoded["evidence_text"],
+                evidence_actor=item.evidence_actor,
+                source_message_id=item.source_message_id,
+                vanta_interpretation=decoded["vanta_interpretation"],
+                interpretation_confidence=InterpretationConfidence(
+                    item.interpretation_confidence
+                ),
+                unresolved=item.unresolved,
+                revision_note=decoded["revision_note"],
+            )
         )
-        for item in episode_records
-    ]
     return RelationshipProfile(
         telegram_user_id=str(telegram_user_id),
         created_at=record.created_at,
         updated_at=record.updated_at,
-        relationship_summary=record.relationship_summary,
-        communication_observations=record.communication_observations or [],
-        boundaries=record.boundaries or [],
+        relationship_summary=relationship_summary,
+        communication_observations=communication_observations,
+        boundaries=boundaries,
         episodes=episodes,
     )
 
@@ -405,9 +452,29 @@ async def save_relationship_profile(
         record = RelationshipProfileRecord(telegram_user_id=telegram_user_id)
         session.add(record)
 
-    record.relationship_summary = profile.relationship_summary
-    record.communication_observations = list(profile.communication_observations)
-    record.boundaries = list(profile.boundaries)
+    record.relationship_summary = (
+        seal_private_text(
+            session,
+            profile.relationship_summary,
+            context=_relationship_context(telegram_user_id, "profile", "relationship_summary"),
+        )
+        if profile.relationship_summary is not None
+        else None
+    )
+    record.communication_observations = _encode_relationship_list(
+        session,
+        owner_id=telegram_user_id,
+        record_id="profile",
+        field="communication_observations",
+        values=list(profile.communication_observations),
+    )
+    record.boundaries = _encode_relationship_list(
+        session,
+        owner_id=telegram_user_id,
+        record_id="profile",
+        field="boundaries",
+        values=list(profile.boundaries),
+    )
 
     for episode in profile.episodes:
         if episode.evidence_text is not None:
