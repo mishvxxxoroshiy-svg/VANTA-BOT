@@ -2,7 +2,7 @@
 
 import pytest
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from vanta.infrastructure.database import (
     ConversationRecord,
@@ -366,3 +366,36 @@ async def test_initialize_upgrades_legacy_sqlite_columns(tmp_path):
     assert {"evidence_text", "evidence_actor", "source_message_id"}.issubset(
         relationship_columns
     )
+
+
+@pytest.mark.asyncio
+async def test_character_development_history_is_append_only(database):
+    from vanta.infrastructure.database import CharacterDevelopmentEventRecord
+
+    async with database.sessions() as session:
+        session.add(
+            CharacterDevelopmentEventRecord(
+                decision="adopt_interest",
+                summary="VANTA became interested in oceanography.",
+                state_version=2,
+            )
+        )
+        await session.commit()
+
+    with pytest.raises(DBAPIError, match="append-only"):
+        async with database.engine.begin() as connection:
+            await connection.execute(
+                text("UPDATE character_development_events SET summary='rewritten'")
+            )
+
+    with pytest.raises(DBAPIError, match="append-only"):
+        async with database.engine.begin() as connection:
+            await connection.execute(
+                text("DELETE FROM character_development_events")
+            )
+
+    async with database.sessions() as session:
+        count = await session.scalar(
+            select(func.count()).select_from(CharacterDevelopmentEventRecord)
+        )
+    assert count == 1
