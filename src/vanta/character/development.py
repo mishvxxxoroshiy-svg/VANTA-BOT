@@ -7,6 +7,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from vanta.character.state import CharacterState, utc_now
+from vanta.character.privacy_screen import safe_for_shared_reflection
 from vanta.models.base import GenerationRequest, LLMProvider
 
 
@@ -97,6 +98,11 @@ class DevelopmentEngine:
         development_history: tuple[str, ...] = (),
     ) -> DevelopmentResult:
         """Ask the model for a privacy-safe proposal, then apply bounded decisions."""
+        # Defense in depth: never send an obviously private turn to the reflection model,
+        # even if an upstream caller accidentally skips the contribution privacy gate.
+        if not safe_for_shared_reflection(user_message, assistant_message):
+            return self.apply(DevelopmentProposal(), state)
+
         reflection_data = {
             "state": state.model_dump(mode="json", exclude_none=True),
             "development_history": list(development_history[-8:]),
