@@ -249,11 +249,8 @@ async def save_memory(
         if previous is None or previous.telegram_user_id != authenticated_telegram_user_id:
             raise PermissionError("Superseded memory does not belong to this user.")
 
-    record = (
-        await session.get(EpisodicMemoryRecord, memory.memory_id)
-        if memory.memory_id
-        else None
-    )
+    memory_id = memory.memory_id or str(uuid4())
+    record = await session.get(EpisodicMemoryRecord, memory_id)
     if record is not None and record.telegram_user_id != authenticated_telegram_user_id:
         raise PermissionError("Cannot modify another user's memory.")
 
@@ -261,6 +258,7 @@ async def save_memory(
     previous_status = record.status if record is not None else None
     if record is None:
         record = EpisodicMemoryRecord(
+            memory_id=memory_id,
             telegram_user_id=authenticated_telegram_user_id,
         )
         session.add(record)
@@ -268,9 +266,18 @@ async def save_memory(
     record.source_message_id = memory.source_message_id
     record.memory_kind = memory.memory_kind.value
     record.actor = memory.actor.value
-    record.event_summary = memory.event_summary
-    record.evidence_text = memory.evidence_text
-    record.interpretation = memory.interpretation
+    record.event_summary = _encode_memory_field(
+        session, owner_id=authenticated_telegram_user_id, memory_id=memory_id,
+        field="event_summary", value=memory.event_summary,
+    )
+    record.evidence_text = _encode_memory_field(
+        session, owner_id=authenticated_telegram_user_id, memory_id=memory_id,
+        field="evidence_text", value=memory.evidence_text,
+    )
+    record.interpretation = _encode_memory_field(
+        session, owner_id=authenticated_telegram_user_id, memory_id=memory_id,
+        field="interpretation", value=memory.interpretation,
+    )
     record.confidence = memory.confidence.value
     record.status = memory.status.value
     record.due_at = memory.due_at
@@ -278,36 +285,41 @@ async def save_memory(
     record.supersedes_memory_id = memory.supersedes_memory_id
     await session.flush()
 
-    if is_new:
+    if is_new or previous_status != record.status:
+        event_id = str(uuid4())
+        event_type = "created" if is_new else "status_changed"
         session.add(
             MemoryEventRecord(
+                event_id=event_id,
                 memory_id=record.memory_id,
                 telegram_user_id=authenticated_telegram_user_id,
-                event_type="created",
-                previous_status=None,
-                new_status=record.status,
-                actor="system",
-                note="Memory extracted and saved; this is not proof that its interpretation is certain.",
-                evidence_text=record.evidence_text,
-                source_message_id=record.source_message_id,
-            )
-        )
-    elif previous_status != record.status:
-        session.add(
-            MemoryEventRecord(
-                memory_id=record.memory_id,
-                telegram_user_id=authenticated_telegram_user_id,
-                event_type="status_changed",
+                event_type=event_type,
                 previous_status=previous_status,
                 new_status=record.status,
                 actor="system",
-                note="Status changed while saving an updated memory.",
-                evidence_text=record.evidence_text,
+                note=seal_private_text(
+                    session,
+                    (
+                        "Memory extracted and saved; this is not proof that its interpretation is certain."
+                        if is_new
+                        else "Status changed while saving an updated memory."
+                    ),
+                    context=f"memory_event:{authenticated_telegram_user_id}:{event_id}:note",
+                ),
+                evidence_text=(
+                    seal_private_text(
+                        session,
+                        memory.evidence_text,
+                        context=f"memory_event:{authenticated_telegram_user_id}:{event_id}:evidence_text",
+                    )
+                    if memory.evidence_text
+                    else None
+                ),
                 source_message_id=record.source_message_id,
             )
         )
     await session.flush()
-    return record
+    return _decode_memory(session, record, authenticated_telegram_user_id)
 
 
 async def list_user_memories(
