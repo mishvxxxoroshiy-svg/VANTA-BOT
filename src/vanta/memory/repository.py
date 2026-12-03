@@ -187,8 +187,7 @@ async def search_messages_semantic(
         message = reveal_message(
             session, message, owner_id=authenticated_telegram_user_id
         )
-        vector = embedding.vector
-        if embedding.dimensions != len(query) or len(vector) != len(query):
+        if embedding.dimensions != len(query):
             continue
         digest = hashlib.sha256(_message_embedding_text(message).encode("utf-8")).hexdigest()
         stored_digest = reveal_private_text(
@@ -203,6 +202,8 @@ async def search_messages_semantic(
             vector,
             context=f"message_embedding:{authenticated_telegram_user_id}:{message.id}:vector",
         )
+        if not isinstance(vector, list) or len(vector) != len(query):
+            continue
         vector = [float(value) for value in vector]
         norm = math.sqrt(sum(value * value for value in vector))
         if norm == 0:
@@ -508,8 +509,7 @@ async def search_memories_semantic(
     ranked: list[tuple[EpisodicMemoryRecord, float]] = []
     for embedding, memory in rows.all():
         memory = _decode_memory(session, memory, authenticated_telegram_user_id)
-        vector = embedding.vector
-        if embedding.dimensions != len(query) or len(vector) != len(query):
+        if embedding.dimensions != len(query):
             continue
         digest = hashlib.sha256(_memory_embedding_text(memory).encode("utf-8")).hexdigest()
         stored_digest = reveal_private_text(
