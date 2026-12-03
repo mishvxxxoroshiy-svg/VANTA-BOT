@@ -184,6 +184,7 @@ async def search_messages_semantic(
 
     ranked: list[tuple[MessageRecord, float]] = []
     for embedding, message in rows.all():
+        vector = embedding.vector
         message = reveal_message(
             session, message, owner_id=authenticated_telegram_user_id
         )
@@ -202,6 +203,8 @@ async def search_messages_semantic(
             vector,
             context=f"message_embedding:{authenticated_telegram_user_id}:{message.id}:vector",
         )
+        if not isinstance(vector, list) or len(vector) != len(query):
+            continue
         if not isinstance(vector, list) or len(vector) != len(query):
             continue
         vector = [float(value) for value in vector]
@@ -508,6 +511,7 @@ async def search_memories_semantic(
 
     ranked: list[tuple[EpisodicMemoryRecord, float]] = []
     for embedding, memory in rows.all():
+        vector = embedding.vector
         memory = _decode_memory(session, memory, authenticated_telegram_user_id)
         if embedding.dimensions != len(query):
             continue
