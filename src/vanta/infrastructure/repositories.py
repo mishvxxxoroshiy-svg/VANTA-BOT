@@ -4,6 +4,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.character.state import CharacterState
+from vanta.security.private_fields import message_ciphertext, reveal_message
 from vanta.infrastructure.database import (
     CharacterContributionRecord,
     CharacterDevelopmentEventRecord,
@@ -138,7 +139,9 @@ async def append_message(
         if existing is not None:
             if (
                 existing.role != role
-                or existing.content != content
+                or reveal_message(
+                    session, existing, owner_id=authenticated_telegram_user_id
+                ).content != content
                 or existing.reply_to_message_id != reply_to_message_id
             ):
                 raise ValueError("Telegram message ID already exists with different content.")
@@ -149,10 +152,20 @@ async def append_message(
         telegram_message_id=telegram_message_id,
         reply_to_message_id=reply_to_message_id,
         role=role,
-        content=content,
+        content=message_ciphertext(
+            session,
+            owner_id=authenticated_telegram_user_id,
+            conversation_id=conversation_id,
+            role=role,
+            content=content,
+        ),
     )
     session.add(record)
     await session.flush()
+    # Return plaintext to the current handler without marking it as a DB modification.
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    set_committed_value(record, "content", content)
     return record
 
 
@@ -164,7 +177,7 @@ async def load_message_by_telegram_id(
     telegram_message_id: int,
 ) -> MessageRecord | None:
     """Find one previously persisted Telegram update inside its owner's chat."""
-    return await session.scalar(
+    record = await session.scalar(
         select(MessageRecord)
         .join(
             ConversationRecord,
@@ -175,6 +188,11 @@ async def load_message_by_telegram_id(
             ConversationRecord.telegram_chat_id == telegram_chat_id,
             MessageRecord.telegram_message_id == telegram_message_id,
         )
+    )
+    return (
+        reveal_message(session, record, owner_id=authenticated_telegram_user_id)
+        if record is not None
+        else None
     )
 
 
@@ -253,25 +271,26 @@ async def search_user_messages(
     if not clean_terms:
         return []
 
-    matching_terms = []
-    for term in clean_terms:
-        pattern = f"%{term}%"
-        matching_terms.append(MessageRecord.content.ilike(pattern))
-
     records = await session.scalars(
         select(MessageRecord)
         .join(
             ConversationRecord,
             MessageRecord.conversation_id == ConversationRecord.id,
         )
-        .where(
-            ConversationRecord.telegram_user_id == authenticated_telegram_user_id,
-            or_(*matching_terms),
-        )
+        .where(ConversationRecord.telegram_user_id == authenticated_telegram_user_id)
         .order_by(MessageRecord.id.desc())
-        .limit(limit)
+        .limit(5_000)
     )
-    return list(reversed(records.all()))
+    matches = []
+    for record in records.all():
+        decoded = reveal_message(
+            session, record, owner_id=authenticated_telegram_user_id
+        )
+        if any(term.casefold() in decoded.content.casefold() for term in clean_terms):
+            matches.append(decoded)
+            if len(matches) >= limit:
+                break
+    return list(reversed(matches))
 
 
 async def load_relationship_profile(
@@ -363,6 +382,9 @@ async def save_relationship_profile(
             expected_role = "user" if episode.evidence_actor == "user" else "assistant"
             if source is None or source.role != expected_role:
                 raise PermissionError("Relationship evidence source does not belong to this user.")
+            source = reveal_message(
+                session, source, owner_id=authenticated_telegram_user_id
+            )
             if episode.evidence_text not in source.content:
                 raise ValueError("Relationship evidence must be verbatim source-message text.")
         item = await session.get(RelationshipEpisodeRecord, episode.episode_id)
