@@ -44,3 +44,10 @@ def test_private_material_in_assistant_reply_also_excludes_turn():
 
 def test_empty_turn_is_not_eligible():
     assert not safe_for_shared_reflection("", "")
+
+
+def test_assistant_first_person_voice_is_not_mistaken_for_user_private_data():
+    assert safe_for_shared_reflection(
+        "Почему возникает северное сияние?",
+        "Я могу объяснить это через взаимодействие солнечного ветра и магнитосферы.",
+    )
