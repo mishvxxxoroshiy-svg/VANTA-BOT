@@ -13,6 +13,7 @@ from vanta.security.backfill import (
     encrypt_legacy_messages,
     encrypt_legacy_relationship_episodes_page,
     encrypt_legacy_relationship_profiles_page,
+    encrypt_legacy_user_profiles_page,
 )
 from vanta.security.encryption import FieldCipher
 
@@ -36,6 +37,7 @@ async def _run(batch_size: int) -> dict[str, int]:
         "relationship_episodes": 0,
         "message_embeddings": 0,
         "memory_embeddings": 0,
+        "user_profiles": 0,
     }
 
     async def drain(page_function, cursor_name: str, initial_cursor):
@@ -66,6 +68,9 @@ async def _run(batch_size: int) -> dict[str, int]:
             if changed == 0:
                 break
 
+        totals["user_profiles"] = await drain(
+            encrypt_legacy_user_profiles_page, "after_owner_id", 0
+        )
         totals["memories"] = await drain(
             encrypt_legacy_memories_page, "after_memory_id", ""
         )
