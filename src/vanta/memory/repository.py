@@ -16,6 +16,7 @@ from vanta.infrastructure.database import (
     MessageRecord,
 )
 from vanta.memory.models import EpisodicMemory, MemoryStatus
+from vanta.security.private_fields import reveal_message
 
 
 async def _verify_source_message(
@@ -37,7 +38,9 @@ async def _verify_source_message(
     )
     if source is None:
         raise PermissionError("Memory source message does not belong to this user.")
-    return source
+    return reveal_message(
+        session, source, owner_id=authenticated_telegram_user_id
+    )
 
 
 def _message_embedding_text(message: MessageRecord) -> str:
@@ -113,6 +116,9 @@ async def search_messages_semantic(
 
     ranked: list[tuple[MessageRecord, float]] = []
     for embedding, message in rows.all():
+        message = reveal_message(
+            session, message, owner_id=authenticated_telegram_user_id
+        )
         vector = embedding.vector
         if embedding.dimensions != len(query) or len(vector) != len(query):
             continue
@@ -142,8 +148,9 @@ async def load_unindexed_messages(
     """Return a bounded page of archive messages that do not yet have vectors."""
     if limit < 1:
         return []
-    records = await session.scalars(
-        select(MessageRecord)
+    rows = await session.execute(
+        select(MessageRecord, ConversationRecord.telegram_user_id)
+        .join(ConversationRecord, MessageRecord.conversation_id == ConversationRecord.id)
         .outerjoin(
             MessageEmbeddingRecord,
             MessageEmbeddingRecord.message_id == MessageRecord.id,
@@ -151,15 +158,19 @@ async def load_unindexed_messages(
         .where(
             MessageRecord.id > after_message_id,
             MessageEmbeddingRecord.message_id.is_(None),
-            or_(
-                ~MessageRecord.content.startswith("[Вложение Telegram:"),
-                MessageRecord.content.ilike("%\nПодпись:%"),
-            ),
         )
         .order_by(MessageRecord.id)
-        .limit(limit)
+        .limit(limit * 3)
     )
-    return list(records.all())
+    results = []
+    for record, owner_id in rows.all():
+        record = reveal_message(session, record, owner_id=owner_id)
+        if record.content.startswith("[Вложение Telegram:") and "\nПодпись:" not in record.content:
+            continue
+        results.append(record)
+        if len(results) >= limit:
+            break
+    return results
 
 
 async def save_memory(
