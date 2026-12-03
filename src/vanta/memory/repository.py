@@ -337,7 +337,10 @@ async def list_user_memories(
         .order_by(EpisodicMemoryRecord.created_at.desc())
         .limit(min(limit, 30))
     )
-    return list(records.all())
+    return [
+        _decode_memory(session, record, authenticated_telegram_user_id)
+        for record in records.all()
+    ]
 
 
 async def delete_user_memory(
@@ -364,31 +367,28 @@ async def search_memories(
     terms: list[str],
     limit: int = 8,
 ) -> list[EpisodicMemoryRecord]:
-    """Search one user's memories; any term may match summary or evidence."""
+    """Search one user's decrypted memories without querying ciphertext."""
     if limit < 1:
         return []
-    clean_terms = [term.strip() for term in terms if term.strip()]
+    clean_terms = [term.strip().casefold() for term in terms if term.strip()]
     if not clean_terms:
         return []
 
-    statement = select(EpisodicMemoryRecord).where(
-        EpisodicMemoryRecord.telegram_user_id == authenticated_telegram_user_id,
-    )
-    matching_terms = []
-    for term in clean_terms:
-        pattern = f"%{term}%"
-        matching_terms.extend(
-            [
-                EpisodicMemoryRecord.event_summary.ilike(pattern),
-                EpisodicMemoryRecord.evidence_text.ilike(pattern),
-            ]
-        )
-    statement = statement.where(or_(*matching_terms))
-
     records = await session.scalars(
-        statement.order_by(EpisodicMemoryRecord.created_at.desc()).limit(limit)
+        select(EpisodicMemoryRecord)
+        .where(EpisodicMemoryRecord.telegram_user_id == authenticated_telegram_user_id)
+        .order_by(EpisodicMemoryRecord.created_at.desc())
+        .limit(5_000)
     )
-    return list(records.all())
+    matches = []
+    for record in records.all():
+        record = _decode_memory(session, record, authenticated_telegram_user_id)
+        searchable = f"{record.event_summary}\n{record.evidence_text}".casefold()
+        if any(term in searchable for term in clean_terms):
+            matches.append(record)
+            if len(matches) >= limit:
+                break
+    return matches
 
 
 def _memory_embedding_text(memory: EpisodicMemoryRecord) -> str:
@@ -417,6 +417,7 @@ async def save_memory_embedding(
     )
     if memory is None:
         raise LookupError("Memory not found for this user.")
+    memory = _decode_memory(session, memory, authenticated_telegram_user_id)
     if not vector or not all(math.isfinite(float(value)) for value in vector):
         raise ValueError("Embedding vector must contain finite numeric values.")
 
@@ -474,6 +475,7 @@ async def search_memories_semantic(
 
     ranked: list[tuple[EpisodicMemoryRecord, float]] = []
     for embedding, memory in rows.all():
+        memory = _decode_memory(session, memory, authenticated_telegram_user_id)
         vector = embedding.vector
         if embedding.dimensions != len(query) or len(vector) != len(query):
             continue
