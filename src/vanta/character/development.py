@@ -68,6 +68,16 @@ class DevelopmentProposal(BaseModel):
             cleaned,
         ):
             raise ValueError("Development text must not contain named locations.")
+        if re.search(
+            r"\b(?:19|20)\d{2}\b|\b\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\b",
+            cleaned,
+        ):
+            raise ValueError("Development text must not contain personal dates or years.")
+        if re.search(
+            r"(?i)\b(?:named|called|по имени|зовут|имя)\s+[А-ЯЁA-Z][\w-]+",
+            cleaned,
+        ):
+            raise ValueError("Development text must not contain personal names.")
         return cleaned or None
 
     @field_validator("current_mood", "energy", "social_openness")
