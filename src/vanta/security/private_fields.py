@@ -32,7 +32,7 @@ def reveal_private_text(session: AsyncSession, value: str, *, context: str) -> s
 def reveal_message(session: AsyncSession, record, *, owner_id: int):
     """Decode a loaded message in memory without marking plaintext as a DB update."""
     # The conversation owner is required for authenticated associated data.
-    context = f"message:{owner_id}:{record.conversation_id}:{record.role}"
+    context = f"message:{owner_id}:{record.conversation_id}:{record.encryption_context_id}:{record.role}"
     plaintext = reveal_private_text(session, record.content, context=context)
     if plaintext != record.content:
         set_committed_value(record, "content", plaintext)
@@ -45,7 +45,8 @@ def message_ciphertext(
     owner_id: int,
     conversation_id: int,
     role: str,
+    context_id: str,
     content: str,
 ) -> str:
-    context = f"message:{owner_id}:{conversation_id}:{role}"
+    context = f"message:{owner_id}:{conversation_id}:{context_id}:{role}"
     return seal_private_text(session, content, context=context)
