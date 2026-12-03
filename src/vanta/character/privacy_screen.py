@@ -32,7 +32,7 @@ _SHARED_RISK_PATTERNS = (
         r"родился в|родилась в|мой день рождения)\b"
     ),
     re.compile(
-        r"(?i)\b(?:в|из|около|рядом с|at|in|from|near)\s+[А-ЯЁA-Z][\w-]+"
+        r"\b(?:в|из|около|рядом с|at|in|from|near)\s+[А-ЯЁA-Z][\w-]+"
     ),
     re.compile(
         r"(?i)\b(?:password|secret key|api key|access token|"
