@@ -46,17 +46,16 @@ _PERSONAL_CONTEXT_PATTERNS = (
 )
 
 _LOCATION_DISCLOSURE = re.compile(
-    r"(?i)\b(?:из|я из|from|based in|i live in|lives in|at|near|в городе|в районе)"
-    r"\s+[А-ЯЁA-Z][\w-]+"
+    r"\\b(?:из|я из|from|based in|i live in|lives in|at|near|в городе|в районе)"
+    r"\\s+[А-ЯЁA-Z][\\w-]+"
 )
 
 _ASSISTANT_PRIVATE_ECHO = re.compile(
-    r"(?i)\b(?:your wife|your husband|your girlfriend|your boyfriend|your child|"
-    r"your son|your daughter|your mother|your father|твоя девушка|твоя жена|"
-    r"твой муж|твой парень|твой ребёнок|твой ребенок|твоя семья|"
-    r"you live in|your partner lives in|ты живёшь в|ты живешь в|"
-    r"твоя девушка живёт в|твоя девушка живет в)\b"
+    r"(?i)\\b(?:your wife|your husband|your girlfriend|your boyfriend|your partner|"
+    r"твоя девушка|твоя жена|твой муж|твой парень|твой партнёр|твой партнер)"
+    r"\\s+(?:lives in|live in|from|живёт в|живет в|из)\\s+[А-ЯЁA-Z][\\w-]+"
 )
+
 
 _NAME_INTRODUCERS = re.compile(
     r"(?i)\b(?:my name is|i am called|меня зовут|его зовут|её зовут|ее зовут|"
