@@ -3,6 +3,7 @@
 import hashlib
 import math
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +17,60 @@ from vanta.infrastructure.database import (
     MessageRecord,
 )
 from vanta.memory.models import EpisodicMemory, MemoryStatus
-from vanta.security.private_fields import reveal_message
+from vanta.security.private_fields import reveal_message, reveal_private_text, seal_private_text
+from sqlalchemy.orm.attributes import set_committed_value
+
+
+
+def _memory_context(owner_id: int, memory_id: str, field: str) -> str:
+    return f"memory:{owner_id}:{memory_id}:{field}"
+
+
+def _decode_memory(session: AsyncSession, record: EpisodicMemoryRecord, owner_id: int):
+    for field in ("event_summary", "evidence_text", "interpretation"):
+        value = getattr(record, field)
+        if value is None:
+            continue
+        plaintext = reveal_private_text(
+            session,
+            value,
+            context=_memory_context(owner_id, record.memory_id, field),
+        )
+        if plaintext != value:
+            set_committed_value(record, field, plaintext)
+    return record
+
+
+def _encode_memory_field(
+    session: AsyncSession,
+    *,
+    owner_id: int,
+    memory_id: str,
+    field: str,
+    value: str | None,
+) -> str | None:
+    if value is None:
+        return None
+    return seal_private_text(
+        session,
+        value,
+        context=_memory_context(owner_id, memory_id, field),
+    )
+
+
+def _decode_memory_event(session: AsyncSession, record: MemoryEventRecord, owner_id: int):
+    for field in ("note", "evidence_text"):
+        value = getattr(record, field)
+        if value is None:
+            continue
+        plaintext = reveal_private_text(
+            session,
+            value,
+            context=f"memory_event:{owner_id}:{record.event_id}:{field}",
+        )
+        if plaintext != value:
+            set_committed_value(record, field, plaintext)
+    return record
 
 
 async def _verify_source_message(
