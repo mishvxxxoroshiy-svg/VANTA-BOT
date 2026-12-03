@@ -21,6 +21,13 @@ logger = logging.getLogger(__name__)
 async def main() -> None:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level.upper())
+    if settings.app_environment == "production":
+        raise RuntimeError(
+            "Production startup blocked: encrypted migration/backfill is not yet complete "
+            "for episodic memories, relationship records, and derived embeddings. "
+            "Do not expose private VANTA storage until every private repository is encrypted."
+        )
+
     field_cipher = None
     if settings.vanta_encryption_keys and settings.vanta_active_encryption_key_id:
         field_cipher = FieldCipher.from_environment_values(
