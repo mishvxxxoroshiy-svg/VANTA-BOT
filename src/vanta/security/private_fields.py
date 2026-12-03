@@ -29,14 +29,9 @@ def reveal_private_text(session: AsyncSession, value: str, *, context: str) -> s
     return cipher.decrypt(value, context=context)
 
 
-def reveal_message(session: AsyncSession, record):
+def reveal_message(session: AsyncSession, record, *, owner_id: int):
     """Decode a loaded message in memory without marking plaintext as a DB update."""
-    from vanta.infrastructure.database import ConversationRecord
-
     # The conversation owner is required for authenticated associated data.
-    owner_id = session.info.get("authenticated_owner_id")
-    if owner_id is None:
-        raise RuntimeError("Message decryption requires an authenticated owner context.")
     context = f"message:{owner_id}:{record.conversation_id}:{record.role}"
     plaintext = reveal_private_text(session, record.content, context=context)
     if plaintext != record.content:
