@@ -473,3 +473,43 @@ async def test_configured_cipher_encrypts_messages_at_rest_and_decrypts_history(
             assert restored[0].content == "Это личный текст, который не должен лежать открыто."
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_encrypted_archive_search_uses_decrypted_owner_scoped_content(tmp_path):
+    from vanta.infrastructure.repositories import search_user_messages
+    from vanta.security.encryption import FieldCipher
+
+    cipher = FieldCipher(keys={"primary": b"\x29" * 32}, active_key_id="primary")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'encrypted-search.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        async with db.sessions() as session:
+            conversation = await get_or_create_conversation(
+                session,
+                authenticated_telegram_user_id=808,
+                telegram_chat_id=9008,
+                chat_type="private",
+            )
+            await append_message(
+                session,
+                authenticated_telegram_user_id=808,
+                conversation_id=conversation.id,
+                role="user",
+                content="воспоминание о море",
+            )
+            await session.commit()
+
+        async with db.sessions() as session:
+            found = await search_user_messages(
+                session,
+                authenticated_telegram_user_id=808,
+                terms=["море"],
+            )
+        assert len(found) == 1
+        assert found[0].content == "воспоминание о море"
+    finally:
+        await db.close()
