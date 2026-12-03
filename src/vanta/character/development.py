@@ -64,7 +64,7 @@ class DevelopmentProposal(BaseModel):
         ):
             raise ValueError("Development text must not contain personal stories or quotations.")
         if re.search(
-            r"(?i)\b(?:в|из|около|рядом с|at|in|from|near)\s+[А-ЯЁA-Z][\w-]+",
+            r"\b(?:в|из|около|рядом с|at|in|from|near)\s+[А-ЯЁA-Z][\w-]+",
             cleaned,
         ):
             raise ValueError("Development text must not contain named locations.")
