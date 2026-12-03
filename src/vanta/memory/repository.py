@@ -27,7 +27,6 @@ from vanta.security.private_fields import (
 )
 
 
-
 def _memory_context(owner_id: int, memory_id: str, field: str) -> str:
     return f"memory:{owner_id}:{memory_id}:{field}"
 
