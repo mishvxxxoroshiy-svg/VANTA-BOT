@@ -380,3 +380,51 @@ async def test_reply_target_must_belong_to_same_user_conversation(database):
                 content="Чужой ответ.",
                 reply_to_message_id=source_id,
             )
+
+
+@pytest.mark.asyncio
+async def test_configured_field_cipher_encrypts_message_rows_and_preserves_owner_scoped_reads(tmp_path):
+    from sqlalchemy import select
+
+    from vanta.infrastructure.database import MessageRecord
+    from vanta.security.encryption import FieldCipher
+
+    cipher = FieldCipher(keys={"primary": b"\x17" * 32}, active_key_id="primary")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'encrypted-history.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        async with db.sessions() as session:
+            conversation = await get_or_create_conversation(
+                session,
+                authenticated_telegram_user_id=707,
+                telegram_chat_id=9007,
+                chat_type="private",
+            )
+            message = await append_message(
+                session,
+                authenticated_telegram_user_id=707,
+                conversation_id=conversation.id,
+                role="user",
+                content="личная эмоциональная история",
+                telegram_message_id=12,
+            )
+            assert message.content == "личная эмоциональная история"
+            await session.commit()
+
+        async with db.sessions() as session:
+            stored = await session.scalar(select(MessageRecord))
+            assert stored.content.startswith("v1:primary:")
+            assert "личная эмоциональная история" not in stored.content
+
+        async with db.sessions() as session:
+            history = await load_recent_messages(
+                session,
+                authenticated_telegram_user_id=707,
+                telegram_chat_id=9007,
+            )
+            assert [item.content for item in history] == ["личная эмоциональная история"]
+    finally:
+        await db.close()
