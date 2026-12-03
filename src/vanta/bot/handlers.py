@@ -760,6 +760,7 @@ def create_router(
                     user_message=user_text,
                     assistant_message=reply_text,
                     state=global_character_state,
+                    consent=may_contribute,
                     development_history=tuple(
                         f"{event.decision}: {event.summary}" for event in development_events
                     ),
