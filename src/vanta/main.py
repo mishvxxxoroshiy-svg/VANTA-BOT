@@ -11,6 +11,7 @@ from vanta.character.core import CharacterCore
 from vanta.config import get_settings
 from vanta.infrastructure.database import create_database
 from vanta.models.base import LLMProvider
+from vanta.security.encryption import FieldCipher
 from vanta.models.factory import create_model_provider
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,23 @@ logger = logging.getLogger(__name__)
 async def main() -> None:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level.upper())
-    database = create_database(settings.database_url)
+    field_cipher = None
+    if settings.vanta_encryption_keys and settings.vanta_active_encryption_key_id:
+        field_cipher = FieldCipher.from_environment_values(
+            settings.vanta_encryption_keys.get_secret_value(),
+            settings.vanta_active_encryption_key_id,
+        )
+    elif settings.app_environment == "production":
+        raise RuntimeError(
+            "Production startup blocked: configure VANTA_ENCRYPTION_KEYS and "
+            "VANTA_ACTIVE_ENCRYPTION_KEY_ID before storing private conversations."
+        )
+    else:
+        logger.warning(
+            "Private field encryption is not configured; development writes remain "
+            "plaintext. Configure the VANTA keyring before any production deployment."
+        )
+    database = create_database(settings.database_url, field_cipher=field_cipher)
     bot: Bot | None = None
     provider: LLMProvider | None = None
 
