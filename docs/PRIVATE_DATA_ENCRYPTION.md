@@ -68,3 +68,22 @@ digests in bounded committed pages. It prints aggregate row counts only and neve
 logs private content. Re-running it is idempotent: already-encrypted envelopes
 are skipped. Create and verify backups before running it; production remains
 blocked until a full audit and restore/rollback drill succeeds.
+
+
+## Remaining release gate
+
+Field encryption now covers message text, episodic-memory text, memory-event
+notes/evidence, relationship profile/episode text, and new derived embedding
+vectors/digests. The backfill command covers those same tables in bounded,
+idempotent pages.
+
+The following still require explicit protection before production:
+- Telegram username and first-name profile fields, or removal of those fields
+  from persistence;
+- Telegram user/chat identifiers, protected by database-level encryption,
+  least-privilege access, and a documented retention policy;
+- a completed backfill audit with row counts and authentication checks;
+- a verified backup restore and key-rotation drill.
+
+The application deliberately refuses `APP_ENV=production` until these gates are
+completed. The presence of an AES key alone is not sufficient to enable production.
