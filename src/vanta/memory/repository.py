@@ -5,8 +5,9 @@ import math
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from vanta.infrastructure.database import (
     ConversationRecord,
@@ -17,8 +18,11 @@ from vanta.infrastructure.database import (
     MessageRecord,
 )
 from vanta.memory.models import EpisodicMemory, MemoryStatus
-from vanta.security.private_fields import reveal_message, reveal_private_text, seal_private_text
-from sqlalchemy.orm.attributes import set_committed_value
+from vanta.security.private_fields import (
+    reveal_message,
+    reveal_private_text,
+    seal_private_text,
+)
 
 
 
