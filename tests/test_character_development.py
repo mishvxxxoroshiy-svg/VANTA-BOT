@@ -93,6 +93,24 @@ def test_development_proposal_rejects_contact_details():
         )
 
 
+def test_development_proposal_rejects_named_locations():
+    with pytest.raises(ValidationError):
+        DevelopmentProposal(
+            decision=DevelopmentDecision.REFLECT,
+            reflection="Люди могут чувствовать одиночество в Алматы.",
+            confidence=0.9,
+        )
+
+
+def test_development_proposal_accepts_general_emotional_principle():
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.REFLECT,
+        reflection="Обида иногда проявляется как раздражение.",
+        confidence=0.9,
+    )
+    assert proposal.reflection == "Обида иногда проявляется как раздражение."
+
+
 @pytest.fixture
 async def database(tmp_path):
     db = create_database(f"sqlite+aiosqlite:///{tmp_path / 'contribution.db'}")
