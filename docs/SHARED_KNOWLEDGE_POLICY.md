@@ -72,3 +72,20 @@ The exact schema may evolve, but ownership and retrieval boundaries are mandator
 - Re-registering after deletion returns the same global VANTA identity and current personality.
 - Shared knowledge claims require provenance; personality opinions are never presented as verified facts.
 - Shared character development cannot modify evidence status in DARK ATLAS.
+
+## Runtime pre-screening already present
+
+The Telegram message handler now checks both sides of a turn with
+`safe_for_shared_reflection` before calling the shared development engine.
+It conservatively excludes first-person user narratives, name introductions,
+contact details, dates/numeric identifiers, sensitive health/financial/legal
+terms, and personal or third-party relationship anecdotes. It also scans the
+assistant reply for echoed identifiers or sensitive details. Ordinary assistant
+first-person phrasing is not itself treated as private user data.
+
+This is a deliberately conservative first gate, not a complete anonymizer or
+sensitive-data classifier. A passing turn is only eligible for the existing
+VANTA reflection proposal; it is not automatically accepted into general
+platform knowledge. The LLM proposal validator and confidence threshold remain
+additional gates. Production shared-knowledge review still needs independent
+source verification and a human/privacy review path for uncertain candidates.
