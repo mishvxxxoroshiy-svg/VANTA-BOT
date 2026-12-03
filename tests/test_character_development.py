@@ -435,3 +435,50 @@ def test_shared_reflection_rejects_locations_dates_and_names(reflection):
             reflection=reflection,
             confidence=0.9,
         )
+
+
+
+def test_shared_proposal_rejects_source_name_and_copied_story_even_after_generation():
+    from vanta.character.development import _proposal_echoes_source
+
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.REFLECT,
+        reflection="Михаил рассказал о страхе потерять близость.",
+        rationale="Это может влиять на эмоциональное восприятие.",
+        confidence=0.95,
+    )
+    assert _proposal_echoes_source(
+        proposal,
+        "Вчера Михаил рассказал о страхе потерять близость.",
+        "Ответ собеседнику без личных подробностей.",
+    )
+
+
+def test_shared_proposal_rejects_numeric_details_from_private_source():
+    from vanta.character.development import _proposal_echoes_source
+
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.REFLECT,
+        reflection="Люди могут переживать сильнее после события в 2026 году.",
+        confidence=0.95,
+    )
+    assert _proposal_echoes_source(
+        proposal,
+        "Это произошло в 2026 году, и мне было тревожно.",
+        "Поддерживающий ответ.",
+    )
+
+
+def test_shared_proposal_allows_general_principle_without_source_echo():
+    from vanta.character.development import _proposal_echoes_source
+
+    proposal = DevelopmentProposal(
+        decision=DevelopmentDecision.REFLECT,
+        reflection="Обида иногда проявляется как раздражение.",
+        confidence=0.95,
+    )
+    assert not _proposal_echoes_source(
+        proposal,
+        "Мне было тяжело признаться, что я нуждаюсь в поддержке.",
+        "Иногда бывает сложно попросить о помощи.",
+    )
