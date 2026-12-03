@@ -459,12 +459,12 @@ def test_shared_proposal_rejects_numeric_details_from_private_source():
 
     proposal = DevelopmentProposal(
         decision=DevelopmentDecision.REFLECT,
-        reflection="Люди могут переживать сильнее после события в 2026 году.",
+        reflection="Люди могут переживать сильнее после события номер 17.",
         confidence=0.95,
     )
     assert _proposal_echoes_source(
         proposal,
-        "Это произошло в 2026 году, и мне было тревожно.",
+        "Это было событие номер 17, и мне было тревожно.",
         "Поддерживающий ответ.",
     )
 
