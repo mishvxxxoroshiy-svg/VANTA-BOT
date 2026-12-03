@@ -726,9 +726,9 @@ async def test_legacy_memory_and_embedding_backfills_preserve_private_reads(tmp_
         MessageEmbeddingRecord,
     )
     from vanta.security.backfill import (
+        encrypt_legacy_memories_page,
         encrypt_legacy_memory_embeddings_page,
         encrypt_legacy_memory_events_page,
-        encrypt_legacy_memories_page,
         encrypt_legacy_message_embeddings_page,
         encrypt_legacy_messages,
     )
