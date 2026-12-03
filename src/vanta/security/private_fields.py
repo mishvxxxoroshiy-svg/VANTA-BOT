@@ -1,7 +1,7 @@
 """Helpers for owner-bound encryption of private SQL text fields."""
 
-from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from vanta.security.encryption import EncryptedValueError, FieldCipher
 
