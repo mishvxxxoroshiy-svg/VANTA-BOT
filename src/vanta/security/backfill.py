@@ -19,6 +19,8 @@ async def encrypt_legacy_messages(
     """
     if batch_size < 1 or batch_size > 1_000:
         raise ValueError("batch_size must be between 1 and 1000.")
+    if session.info.get("field_cipher") is None:
+        raise RuntimeError("Legacy message backfill requires a configured FieldCipher.")
 
     rows = await session.execute(
         select(MessageRecord, ConversationRecord.telegram_user_id)
