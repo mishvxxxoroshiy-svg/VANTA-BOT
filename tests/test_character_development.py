@@ -363,6 +363,7 @@ async def test_private_turn_is_blocked_before_it_reaches_reflection_provider():
         user_message="Моя девушка живёт в Алматы.",
         assistant_message="Понимаю, это важно для тебя.",
         state=state,
+        consent=True,
     )
 
     assert provider.request is None
