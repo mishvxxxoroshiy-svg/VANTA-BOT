@@ -16,11 +16,11 @@ _SHARED_RISK_PATTERNS = (
     ),
     re.compile(
         r"(?i)\b(?:health|medical|diagnosis|medication|pregnan|therapy|cancer|tumou?r|"
-        r"hiv|aids|depress|anxiety|addiction|suicid|salary|income|debt|bank account|"
+        r"hiv|aids|addiction|suicid|salary|income|debt|bank account|"
         r"credit card|passport|national id|"
         r"адрес|телефон|почт[аы]|парол[ьи]|паспорт|иин|ибан|банковская карта|"
         r"зарплат|доход|долг|кредит|болезн|диагноз|лекарств|лечение|рак|онколог|"
-        r"депресси|тревожн|зависимост|суицид|беремен|терапи|судим|арест|уголовн)\w*\b"
+        r"зависимост|суицид|беремен|терапи|судим|арест|уголовн)\w*\b"
     ),
     # Third-party anecdotes are not treated as anonymous emotional-learning material.
     re.compile(
