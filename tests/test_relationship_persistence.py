@@ -180,3 +180,74 @@ async def test_relationship_profile_and_episode_fields_are_encrypted(tmp_path):
         )
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_legacy_relationship_backfill_preserves_owner_scoped_profile_reads(tmp_path):
+    from sqlalchemy import select
+
+    from vanta.infrastructure.database import RelationshipEpisodeRecord, RelationshipProfileRecord
+    from vanta.security.backfill import (
+        encrypt_legacy_relationship_episodes_page,
+        encrypt_legacy_relationship_profiles_page,
+    )
+    from vanta.security.encryption import FieldCipher
+
+    url = f"sqlite+aiosqlite:///{tmp_path / 'legacy-relationship-backfill.db'}"
+    plain_db = create_database(url)
+    await plain_db.initialize()
+    source_id = await source_message(plain_db, 1601, "Мне было обидно и одиноко.")
+    profile = RelationshipEngine().create_profile("1601")
+    profile.relationship_summary = "Нужны спокойствие и честность."
+    profile.communication_observations = ["Сначала важно признать чувства."]
+    profile.boundaries = ["Не обесценивать переживания."]
+    profile = RelationshipEngine().record_episode(
+        profile,
+        telegram_user_id="1601",
+        signal=RelationshipSignal.CONFLICT,
+        event_description="Трудный разговор вызвал смешанные чувства.",
+        observed_user_response="Мне было обидно и одиноко.",
+        evidence_text="Мне было обидно и одиноко.",
+        evidence_actor="user",
+        source_message_id=source_id,
+        vanta_interpretation="Возможно, требовалось больше эмоционального признания.",
+        interpretation_confidence=InterpretationConfidence.MODERATE,
+        unresolved=True,
+    )
+    async with plain_db.sessions() as session:
+        await save_relationship_profile(
+            session, profile, authenticated_telegram_user_id=1601
+        )
+        await session.commit()
+    await plain_db.close()
+
+    cipher = FieldCipher(keys={"relationship-backfill": b"q" * 32}, active_key_id="relationship-backfill")
+    encrypted_db = create_database(url, field_cipher=cipher)
+    try:
+        await encrypted_db.initialize()
+        async with encrypted_db.sessions() as session:
+            changed, _cursor, more = await encrypt_legacy_relationship_profiles_page(
+                session, batch_size=10
+            )
+            assert changed == 1 and more is False
+            changed, _cursor, more = await encrypt_legacy_relationship_episodes_page(
+                session, batch_size=10
+            )
+            assert changed == 1 and more is False
+
+        async with encrypted_db.sessions() as session:
+            stored_profile = await session.get(RelationshipProfileRecord, 1601)
+            stored_episode = await session.scalar(select(RelationshipEpisodeRecord))
+            assert stored_profile.relationship_summary.startswith("v1:relationship-backfill:")
+            assert stored_profile.communication_observations[0].startswith("v1:relationship-backfill:")
+            assert stored_episode.event_description.startswith("v1:relationship-backfill:")
+            assert stored_episode.evidence_text.startswith("v1:relationship-backfill:")
+
+        async with encrypted_db.sessions() as session:
+            restored = await load_relationship_profile(session, 1601)
+        assert restored.relationship_summary == "Нужны спокойствие и честность."
+        assert restored.communication_observations == ["Сначала важно признать чувства."]
+        assert restored.boundaries == ["Не обесценивать переживания."]
+        assert restored.episodes[0].evidence_text == "Мне было обидно и одиноко."
+    finally:
+        await encrypted_db.close()
