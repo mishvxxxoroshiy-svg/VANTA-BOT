@@ -22,7 +22,7 @@ def test_general_topics_can_be_considered_for_shared_reflection(user, assistant)
 @pytest.mark.parametrize(
     ("user", "assistant"),
     [
-        ("Моя девушка любит путешествовать.", "Это звучит здорово."),
+        ("Моя девушка ушла, и я чувствую себя отвергнутым.", "Похоже, ты переживаешь боль и растерянность."),
         ("My name is Alex and I work in finance.", "Nice to meet you."),
         ("My phone number is +1 415 555 0134.", "Thanks."),
         ("Напиши мне на test@example.com", "Хорошо."),
@@ -36,7 +36,7 @@ def test_general_topics_can_be_considered_for_shared_reflection(user, assistant)
         ("I work as a paramedic.", "Thanks for sharing."),
     ],
 )
-def test_personal_or_identifying_turns_are_excluded(user, assistant):
+def test_identifying_or_sensitive_turns_are_excluded(user, assistant):
     assert not safe_for_shared_reflection(user, assistant)
 
 
@@ -62,4 +62,18 @@ def test_assistant_first_person_voice_is_not_mistaken_for_user_private_data():
     assert safe_for_shared_reflection(
         "Почему возникает северное сияние?",
         "Я могу объяснить это через взаимодействие солнечного ветра и магнитосферы.",
+    )
+
+
+def test_consented_first_person_emotional_experience_can_be_generalized():
+    assert safe_for_shared_reflection(
+        "После расставания я чувствовал одновременно злость и тоску.",
+        "Это могут быть разные стороны переживания утраты.",
+    )
+
+
+def test_location_inside_a_relationship_story_is_excluded():
+    assert not safe_for_shared_reflection(
+        "Моя девушка живёт в Алматы, и мы часто ссоримся.",
+        "Понимаю.",
     )
