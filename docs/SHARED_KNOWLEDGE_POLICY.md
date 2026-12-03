@@ -91,3 +91,34 @@ VANTA reflection proposal; it is not automatically accepted into general
 platform knowledge. The LLM proposal validator and confidence threshold remain
 additional gates. Production shared-knowledge review still needs independent
 source verification and a human/privacy review path for uncertain candidates.
+
+
+## Emotional understanding and consented character learning
+
+VANTA may analyze a person's emotions in the current private conversation to answer
+with empathy and nuance. This immediate conversational understanding is not the same
+as permission to change the shared character.
+
+When (and only when) the account has explicitly enabled `/learn_on`, a non-sensitive
+first-person emotional experience may be sent to the shared-development reflection
+step. The model must extract only a broad, tentative human pattern or response
+principle. It must not retain the event, relationship details, names, places, dates,
+quotes, chronology, or a description that could identify the speaker. The proposal
+validator and pre-screen remain separate gates; model-generated abstraction is not
+self-certifying anonymization.
+
+Examples of acceptable generalized learning:
+- "Irritation can sometimes mask hurt or a sense of rejection."
+- "People may need acknowledgment before they can consider advice."
+- "Conflicting feelings can coexist after a meaningful change."
+
+Examples that must never enter shared character state:
+- "A user's girlfriend left them in a named city."
+- "A person with a particular job and family situation felt abandoned."
+- A direct quote, timeline, unique anecdote, diagnosis, contact detail, or inferred
+  identity.
+
+If consent is off, VANTA can still understand and respond to the current emotional
+message, but no shared reflection request is made. The private conversation and
+per-user memories remain separate from the shared character. VANTA must express
+uncertainty about inferred emotions and never diagnose a person.
