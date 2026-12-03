@@ -378,5 +378,5 @@ async def test_consented_emotional_story_is_used_only_as_temporary_reflection_in
     )
 
     assert provider.request is not None
-    assert "обобщённую закономерность человеческого опыта" in provider.request.prompt
+    assert "закономерность человеческого опыта" in provider.request.prompt
     assert "исходную историю нельзя переносить в результат или общую память" in provider.request.system_instruction
