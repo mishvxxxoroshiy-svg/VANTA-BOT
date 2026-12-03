@@ -32,6 +32,9 @@ _SHARED_RISK_PATTERNS = (
         r"родился в|родилась в|мой день рождения)\b"
     ),
     re.compile(
+        r"(?i)\b(?:в|из|около|рядом с|at|in|from|near)\s+[А-ЯЁA-Z][\w-]+"
+    ),
+    re.compile(
         r"(?i)\b(?:password|secret key|api key|access token|"
         r"пароль|секретный ключ|токен доступа|ключ доступа)\b"
     ),
@@ -43,12 +46,6 @@ _PERSONAL_CONTEXT_PATTERNS = (
         r"my child|my home|my address|я живу|я работаю|я учусь|живу в|"
         r"работаю в|учусь в|моя работа|мой дом|моя квартира)\b"
     ),
-)
-
-_ASSISTANT_PRIVATE_ECHO = re.compile(
-    r"(?i)\b(?:your wife|your husband|your girlfriend|your boyfriend|your child|"
-    r"your son|your daughter|your mother|your father|твоя девушка|твоя жена|"
-    r"твой муж|твой парень|твой ребёнок|твой ребенок|твоя семья)\b"
 )
 
 _NAME_INTRODUCERS = re.compile(
@@ -70,8 +67,6 @@ def safe_for_shared_reflection(user_message: str, assistant_message: str) -> boo
     if not user_text or not assistant_text:
         return False
     if _NAME_INTRODUCERS.search(user_text):
-        return False
-    if _ASSISTANT_PRIVATE_ECHO.search(assistant_text):
         return False
     if any(pattern.search(user_text) for pattern in _PERSONAL_CONTEXT_PATTERNS):
         return False
