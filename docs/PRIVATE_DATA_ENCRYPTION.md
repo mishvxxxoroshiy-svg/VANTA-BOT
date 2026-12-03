@@ -25,12 +25,23 @@ them. Back up the keyring separately from the database.
 
 ## Current implementation boundary
 
-`FieldCipher` is implemented and tested as the cryptographic primitive. It
-fails closed when key configuration is absent, binds encryption to caller
-supplied owner/record context, detects tampering, and supports old-key reads
-while new writes use the active key.
+The AES-256-GCM `FieldCipher` primitive is implemented. The database session now
+accepts a configured cipher, and the conversation repository encrypts new message
+content before persistence. Message reads, archive search, reply recovery, memory
+source verification, and message-embedding retrieval decrypt through an
+owner-and-conversation-bound associated-data context. Legacy plaintext messages
+remain readable during the staged migration; they are not silently represented as
+already encrypted.
 
-The SQLAlchemy message, memory, relationship, and embedding repositories have
-not yet been migrated to ciphertext columns. Existing stored rows remain
-plaintext until a separately tested schema/backfill rollout is completed.
-Do not claim private-field encryption is active in production yet.
+The runtime accepts `APP_ENV`, `VANTA_ENCRYPTION_KEYS`, and
+`VANTA_ACTIVE_ENCRYPTION_KEY_ID`. In development, an absent keyring produces a
+warning and preserves the existing local workflow. Production startup is
+intentionally blocked until episodic memories, relationship profiles/episodes,
+memory-event evidence, derived embedding indexes, and a verified legacy-data
+backfill are complete. This prevents a partially encrypted installation from
+being mistaken for a secure production deployment.
+
+The current implementation does **not** yet encrypt every private table. Do not
+claim full private-data-at-rest encryption or deploy production until the remaining
+repositories and backfill are completed and tested. Encryption keys remain
+external to the database and must be backed up separately.
