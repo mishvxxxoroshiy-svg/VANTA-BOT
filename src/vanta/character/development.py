@@ -6,8 +6,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from vanta.character.state import CharacterState, utc_now
 from vanta.character.privacy_screen import safe_for_shared_reflection
+from vanta.character.state import CharacterState, utc_now
 from vanta.models.base import GenerationRequest, LLMProvider
 
 
