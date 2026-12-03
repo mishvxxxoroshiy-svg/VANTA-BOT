@@ -91,6 +91,7 @@ class MessageRecord(Base):
         Integer, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
     )
     telegram_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    encryption_context_id: Mapped[str] = mapped_column(String(36), nullable=False, default=lambda: str(uuid4()))
     reply_to_message_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
     )
@@ -357,6 +358,7 @@ def _upgrade_sqlite_schema(connection) -> None:
     migrations = {
         "messages": {
             "telegram_message_id": "BIGINT",
+            "encryption_context_id": "VARCHAR(36)",
             "reply_to_message_id": (
                 "INTEGER REFERENCES messages(id) ON DELETE SET NULL"
             ),
@@ -379,6 +381,9 @@ def _upgrade_sqlite_schema(connection) -> None:
                     f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}"
                 )
     if "messages" in tables:
+        connection.exec_driver_sql(
+            "UPDATE messages SET encryption_context_id = 'legacy-' || id WHERE encryption_context_id IS NULL"
+        )
         connection.exec_driver_sql(
             """
             UPDATE messages AS assistant
