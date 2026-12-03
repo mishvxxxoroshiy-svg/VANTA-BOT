@@ -20,7 +20,9 @@ from vanta.infrastructure.database import (
 from vanta.memory.models import EpisodicMemory, MemoryStatus
 from vanta.security.private_fields import (
     reveal_message,
+    reveal_private_json,
     reveal_private_text,
+    seal_private_json,
     seal_private_text,
 )
 
@@ -136,8 +138,16 @@ async def save_message_embedding(
     record.provider = provider
     record.model = model
     record.dimensions = len(normalized)
-    record.content_hash = digest
-    record.vector = normalized
+    record.content_hash = seal_private_text(
+        session,
+        digest,
+        context=f"message_embedding:{authenticated_telegram_user_id}:{message_id}:content_hash",
+    )
+    record.vector = seal_private_json(
+        session,
+        normalized,
+        context=f"message_embedding:{authenticated_telegram_user_id}:{message_id}:vector",
+    )
     await session.flush()
     return record
 
@@ -181,8 +191,18 @@ async def search_messages_semantic(
         if embedding.dimensions != len(query) or len(vector) != len(query):
             continue
         digest = hashlib.sha256(_message_embedding_text(message).encode("utf-8")).hexdigest()
-        if digest != embedding.content_hash:
+        stored_digest = reveal_private_text(
+            session,
+            embedding.content_hash,
+            context=f"message_embedding:{authenticated_telegram_user_id}:{message.id}:content_hash",
+        )
+        if digest != stored_digest:
             continue
+        vector = reveal_private_json(
+            session,
+            vector,
+            context=f"message_embedding:{authenticated_telegram_user_id}:{message.id}:vector",
+        )
         vector = [float(value) for value in vector]
         norm = math.sqrt(sum(value * value for value in vector))
         if norm == 0:
@@ -438,8 +458,16 @@ async def save_memory_embedding(
     record.provider = provider
     record.model = model
     record.dimensions = len(normalized)
-    record.content_hash = digest
-    record.vector = normalized
+    record.content_hash = seal_private_text(
+        session,
+        digest,
+        context=f"memory_embedding:{authenticated_telegram_user_id}:{memory_id}:content_hash",
+    )
+    record.vector = seal_private_json(
+        session,
+        normalized,
+        context=f"memory_embedding:{authenticated_telegram_user_id}:{memory_id}:vector",
+    )
     await session.flush()
     return record
 
@@ -484,9 +512,19 @@ async def search_memories_semantic(
         if embedding.dimensions != len(query) or len(vector) != len(query):
             continue
         digest = hashlib.sha256(_memory_embedding_text(memory).encode("utf-8")).hexdigest()
-        if digest != embedding.content_hash:
+        stored_digest = reveal_private_text(
+            session,
+            embedding.content_hash,
+            context=f"memory_embedding:{authenticated_telegram_user_id}:{memory.memory_id}:content_hash",
+        )
+        if digest != stored_digest:
             # A changed memory must be re-embedded before semantic recall.
             continue
+        vector = reveal_private_json(
+            session,
+            vector,
+            context=f"memory_embedding:{authenticated_telegram_user_id}:{memory.memory_id}:vector",
+        )
         vector = [float(value) for value in vector]
         norm = math.sqrt(sum(value * value for value in vector))
         if norm == 0:
