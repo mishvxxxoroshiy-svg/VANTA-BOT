@@ -6,7 +6,6 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vanta.character.state import CharacterState
-from vanta.security.private_fields import message_ciphertext, reveal_message
 from vanta.infrastructure.database import (
     CharacterContributionRecord,
     CharacterDevelopmentEventRecord,
@@ -24,6 +23,7 @@ from vanta.relationships.models import (
     RelationshipProfile,
     RelationshipSignal,
 )
+from vanta.security.private_fields import message_ciphertext, reveal_message
 
 
 async def delete_user_data(
