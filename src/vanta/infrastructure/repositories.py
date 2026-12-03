@@ -97,22 +97,14 @@ async def ensure_user(
                 set_committed_value(user, field, plaintext)
 
     if username is not None:
-        setattr(
-            user,
-            "username",
-            seal_private_text(
-                session, username,
-                context=_user_profile_context(telegram_user_id, "username"),
-            ),
+        user.username = seal_private_text(
+            session, username,
+            context=_user_profile_context(telegram_user_id, "username"),
         )
     if first_name is not None:
-        setattr(
-            user,
-            "first_name",
-            seal_private_text(
-                session, first_name,
-                context=_user_profile_context(telegram_user_id, "first_name"),
-            ),
+        user.first_name = seal_private_text(
+            session, first_name,
+            context=_user_profile_context(telegram_user_id, "first_name"),
         )
     if username is not None or first_name is not None:
         await session.flush()
