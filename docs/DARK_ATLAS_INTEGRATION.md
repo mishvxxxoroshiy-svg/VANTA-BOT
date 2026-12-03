@@ -23,7 +23,7 @@ The website must use authenticated server-side sessions. Never trust a visitor I
 
 ## Investigative capabilities
 
-VANTA may eventually coordinate DARK ATLAS investigative tools, but her character layer and the investigation engine must remain separate:
+VANTA is not the DARK ATLAS investigator, research orchestrator, or evidence engine. She is an independent conversational personality who lives on the website. The research engine is a separate product subsystem with its own interface, state, permissions, and editorial controls. The systems may coexist in the same site shell, but neither is a subroutine of the other:
 
 1. **VANTA Core** — personality, dialogue, relationship context, shared identity, and user-specific memory.
 2. **Investigation Orchestrator** — decomposes a research question into bounded tasks and decides which approved tools are relevant.
@@ -32,7 +32,7 @@ VANTA may eventually coordinate DARK ATLAS investigative tools, but her characte
 5. **Editorial synthesis** — drafts a report that distinguishes verified facts, plausible hypotheses, disputed claims, and fictional/role-play material.
 6. **Review and publication** — user-facing investigations remain drafts until required validation and moderation checks pass.
 
-VANTA should be the visible investigator and conversational guide, while the orchestration and evidence services do the mechanical research. This gives her a consistent voice without allowing personality to override evidence.
+VANTA does not receive authority to launch investigations, select evidence, alter claims, or set editorial status. A user may independently open the research workspace from the site navigation. If a future explicit handoff is added, it must be a narrow, user-initiated action that passes only the selected public question or dossier reference; it must not merge VANTA's private memory or personality state with research records.
 
 ## Evidence and safety rules
 
@@ -54,12 +54,12 @@ Conceptual endpoints:
 
 - `POST /api/vanta/turn` — authenticated conversation turn with optional page context.
 - `GET /api/vanta/session` — current session's conversation state.
-- `POST /api/vanta/investigations` — create a research task.
-- `GET /api/vanta/investigations/:id` — retrieve task status and evidence-backed result.
+- `POST /api/research/investigations` — create a research task in the independent research subsystem.
+- `GET /api/research/investigations/:id` — retrieve task status and evidence-backed result.
 - `POST /api/vanta/consent/shared-learning` — change explicit shared-learning consent.
 - `DELETE /api/vanta/account-data` — authenticated personal-data deletion flow.
 
-These are design contracts, not implemented endpoints.
+These are design contracts, not implemented endpoints. The `/api/research/*` routes belong to the research subsystem, not VANTA.
 
 ## Persistent website component
 
