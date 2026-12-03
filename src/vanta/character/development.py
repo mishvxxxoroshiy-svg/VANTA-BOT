@@ -139,7 +139,7 @@ def _proposal_echoes_source(
 
     # Numbers are never needed for a generalized emotional principle.
     source_numbers = set(re.findall(r"\d+", source))
-    output_numbers = set(re.findall(r"\\d+", output))
+    output_numbers = set(re.findall(r"\d+", output))
     return bool(source_numbers & output_numbers)
 
 
