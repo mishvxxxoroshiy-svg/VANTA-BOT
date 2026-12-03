@@ -1,4 +1,4 @@
-"""CLI for the staged legacy conversation encryption backfill."""
+"""CLI for the staged legacy private-data encryption backfill."""
 
 import argparse
 import asyncio
@@ -6,9 +6,9 @@ import asyncio
 from vanta.config import get_settings
 from vanta.infrastructure.database import create_database
 from vanta.security.backfill import (
+    encrypt_legacy_memories_page,
     encrypt_legacy_memory_embeddings_page,
     encrypt_legacy_memory_events_page,
-    encrypt_legacy_memories_page,
     encrypt_legacy_message_embeddings_page,
     encrypt_legacy_messages,
     encrypt_legacy_relationship_episodes_page,
