@@ -30,10 +30,11 @@ _SHARED_RISK_PATTERNS = (
                r"пароль|секретный ключ|токен доступа|ключ доступа)\b"),
 )
 
-_USER_PERSONAL_PATTERNS = (
-    re.compile(r"(?i)\b(?:i|me|my|mine|we|our|ours|myself|ourselves)\b"),
-    re.compile(r"(?i)\b(?:я|мне|меня|мой|моя|моё|мои|мы|наш|наша|наши|"
-               r"сам|сама|у меня|мне пришлось|со мной)\b"),
+_PERSONAL_CONTEXT_PATTERNS = (
+    re.compile(r"(?i)\b(?:i live in|i work at|i work as|i study at|my job|my workplace|"
+               r"my family|my partner|my child|my home|my address)\b"),
+    re.compile(r"(?i)\b(?:я живу|я работаю|я учусь|живу в|работаю в|учусь в|"
+               r"моя работа|моя семья|мой дом|моя квартира)\b"),
 )
 
 _NAME_INTRODUCERS = re.compile(
@@ -45,9 +46,10 @@ _NAME_INTRODUCERS = re.compile(
 def safe_for_shared_reflection(user_message: str, assistant_message: str) -> bool:
     """Return True only for turns with no obvious personal or identifying signals.
 
-    User first-person language is conservatively excluded. Assistant first-person
-    wording is not itself personal data, but echoed identifiers and sensitive
-    material in either side of the turn exclude the whole turn.
+    First-person wording alone is not treated as identifying data: a non-sensitive
+    reflection or experience may yield a generalized lesson. Explicit life-context,
+    relationship, contact, financial, health, legal, and identifying signals remain
+    excluded. Assistant first-person wording is allowed unless it echoes private data.
     """
     user_text = user_message.strip()
     assistant_text = assistant_message.strip()
@@ -55,7 +57,7 @@ def safe_for_shared_reflection(user_message: str, assistant_message: str) -> boo
         return False
     if _NAME_INTRODUCERS.search(user_text):
         return False
-    if any(pattern.search(user_text) for pattern in _USER_PERSONAL_PATTERNS):
+    if any(pattern.search(user_text) for pattern in _PERSONAL_CONTEXT_PATTERNS):
         return False
     combined = f"{user_text}\n{assistant_text}"
     return not any(pattern.search(combined) for pattern in _SHARED_RISK_PATTERNS)
