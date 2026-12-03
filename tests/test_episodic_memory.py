@@ -573,3 +573,63 @@ async def test_full_private_data_deletion_cascades_to_archive_and_memories(datab
         assert await list_user_memories(
             session, authenticated_telegram_user_id=101
         ) == []
+
+
+@pytest.mark.asyncio
+async def test_private_memory_fields_are_encrypted_and_decrypted_for_owner(tmp_path):
+    from sqlalchemy import select
+
+    from vanta.infrastructure.database import EpisodicMemoryRecord, MemoryEventRecord
+    from vanta.security.encryption import FieldCipher
+
+    cipher = FieldCipher(keys={"memory-key": b"v" * 32}, active_key_id="memory-key")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'encrypted-memory.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        source_id = await create_source_message(
+            db, 1201, "После разговора я почувствовал облегчение и грусть."
+        )
+        memory = EpisodicMemory(
+            telegram_user_id=1201,
+            source_message_id=source_id,
+            memory_kind=MemoryKind.IMPORTANT_EVENT,
+            actor=MemoryActor.USER,
+            event_summary="Смешанные чувства после важного разговора.",
+            evidence_text="После разговора я почувствовал облегчение и грусть.",
+            interpretation="Возможны одновременно облегчение и печаль.",
+            confidence=MemoryConfidence.MODERATE,
+        )
+        async with db.sessions() as session:
+            saved = await save_memory(
+                session, memory, authenticated_telegram_user_id=1201
+            )
+            memory_id = saved.memory_id
+            await session.commit()
+
+        async with db.sessions() as session:
+            stored = await session.scalar(select(EpisodicMemoryRecord))
+            event = await session.scalar(select(MemoryEventRecord))
+            assert stored.event_summary.startswith("v1:memory-key:")
+            assert stored.evidence_text.startswith("v1:memory-key:")
+            assert stored.interpretation.startswith("v1:memory-key:")
+            assert event.evidence_text.startswith("v1:memory-key:")
+            assert "облегчение" not in stored.evidence_text
+
+        async with db.sessions() as session:
+            found = await list_user_memories(
+                session, authenticated_telegram_user_id=1201
+            )
+            events = await load_memory_events(
+                session,
+                authenticated_telegram_user_id=1201,
+                memory_id=memory_id,
+            )
+        assert found[0].event_summary == "Смешанные чувства после важного разговора."
+        assert found[0].evidence_text == "После разговора я почувствовал облегчение и грусть."
+        assert found[0].interpretation == "Возможны одновременно облегчение и печаль."
+        assert events[0].evidence_text == "После разговора я почувствовал облегчение и грусть."
+    finally:
+        await db.close()
