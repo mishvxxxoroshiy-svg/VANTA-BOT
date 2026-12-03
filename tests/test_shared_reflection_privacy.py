@@ -1,0 +1,46 @@
+"""Tests for the conservative shared-reflection privacy gate."""
+
+import pytest
+
+from vanta.character.privacy_screen import safe_for_shared_reflection
+
+
+@pytest.mark.parametrize(
+    ("user", "assistant"),
+    [
+        ("Расскажи о морских экосистемах и глубоководных источниках жизни.", "Интересная тема."),
+        ("Почему возникают полярные сияния?", "Они связаны с взаимодействием солнечного ветра и магнитосферы."),
+        ("What are the main theories about dark matter?", "There are several competing models."),
+    ],
+)
+def test_general_topics_can_be_considered_for_shared_reflection(user, assistant):
+    assert safe_for_shared_reflection(user, assistant)
+
+
+@pytest.mark.parametrize(
+    ("user", "assistant"),
+    [
+        ("Я живу в Уральске и работаю поваром.", "Поняла."),
+        ("Моя девушка любит путешествовать.", "Это звучит здорово."),
+        ("My name is Alex and I work in finance.", "Nice to meet you."),
+        ("My phone number is +1 415 555 0134.", "Thanks."),
+        ("Напиши мне на test@example.com", "Хорошо."),
+        ("У меня диагноз и я принимаю лекарства.", "Понимаю."),
+        ("Мой день рождения 09.06.1994.", "Запомнила."),
+        ("Меня зовут Михаил.", "Приятно познакомиться."),
+        ("My password is correct-horse-battery-staple.", "I will not store that."),
+    ],
+)
+def test_personal_or_identifying_turns_are_excluded(user, assistant):
+    assert not safe_for_shared_reflection(user, assistant)
+
+
+def test_private_material_in_assistant_reply_also_excludes_turn():
+    assert not safe_for_shared_reflection(
+        "Tell me about astronomy.",
+        "As you said, your wife and child live in Almaty.",
+    )
+
+
+def test_empty_turn_is_not_eligible():
+    assert not safe_for_shared_reflection("", "")
