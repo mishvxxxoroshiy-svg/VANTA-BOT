@@ -713,3 +713,112 @@ async def test_private_embedding_vectors_and_hashes_are_encrypted(tmp_path):
         assert [item.memory_id for item, _score in memories] == [memory_id]
     finally:
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_legacy_memory_and_embedding_backfills_preserve_private_reads(tmp_path):
+    from sqlalchemy import select
+
+    from vanta.infrastructure.database import (
+        EpisodicMemoryRecord,
+        MemoryEmbeddingRecord,
+        MemoryEventRecord,
+        MessageEmbeddingRecord,
+    )
+    from vanta.security.backfill import (
+        encrypt_legacy_memory_embeddings_page,
+        encrypt_legacy_memory_events_page,
+        encrypt_legacy_memories_page,
+        encrypt_legacy_message_embeddings_page,
+        encrypt_legacy_messages,
+    )
+    from vanta.security.encryption import FieldCipher
+
+    url = f"sqlite+aiosqlite:///{tmp_path / 'legacy-private-backfill.db'}"
+    plain_db = create_database(url)
+    await plain_db.initialize()
+    source_id = await create_source_message(
+        plain_db, 1501, "Я хочу научиться понимать свои противоречивые чувства."
+    )
+    async with plain_db.sessions() as session:
+        memory = await save_memory(
+            session,
+            EpisodicMemory(
+                telegram_user_id=1501,
+                source_message_id=source_id,
+                memory_kind=MemoryKind.IMPORTANT_EVENT,
+                actor=MemoryActor.USER,
+                event_summary="Размышление о сложных чувствах.",
+                evidence_text="Я хочу научиться понимать свои противоречивые чувства.",
+            ),
+            authenticated_telegram_user_id=1501,
+        )
+        await save_message_embedding(
+            session,
+            authenticated_telegram_user_id=1501,
+            message_id=source_id,
+            vector=[1.0, 0.0],
+            provider="test",
+            model="backfill-test",
+        )
+        await save_memory_embedding(
+            session,
+            authenticated_telegram_user_id=1501,
+            memory_id=memory.memory_id,
+            vector=[0.0, 1.0],
+            provider="test",
+            model="backfill-test",
+        )
+        await session.commit()
+        memory_id = memory.memory_id
+    await plain_db.close()
+
+    cipher = FieldCipher(keys={"backfill": b"b" * 32}, active_key_id="backfill")
+    encrypted_db = create_database(url, field_cipher=cipher)
+    try:
+        await encrypted_db.initialize()
+        async with encrypted_db.sessions() as session:
+            assert await encrypt_legacy_messages(session, batch_size=10) == 1
+            changed, _cursor, more = await encrypt_legacy_memories_page(
+                session, batch_size=10
+            )
+            assert changed == 1 and more is False
+            changed, _cursor, more = await encrypt_legacy_memory_events_page(
+                session, batch_size=10
+            )
+            assert changed == 1 and more is False
+            changed, _cursor, more = await encrypt_legacy_message_embeddings_page(
+                session, batch_size=10
+            )
+            assert changed == 1 and more is False
+            changed, _cursor, more = await encrypt_legacy_memory_embeddings_page(
+                session, batch_size=10
+            )
+            assert changed == 1 and more is False
+
+        async with encrypted_db.sessions() as session:
+            stored_memory = await session.scalar(select(EpisodicMemoryRecord))
+            stored_event = await session.scalar(select(MemoryEventRecord))
+            stored_message_vector = await session.scalar(select(MessageEmbeddingRecord))
+            stored_memory_vector = await session.scalar(select(MemoryEmbeddingRecord))
+            assert stored_memory.event_summary.startswith("v1:backfill:")
+            assert stored_event.evidence_text.startswith("v1:backfill:")
+            assert stored_message_vector.content_hash.startswith("v1:backfill:")
+            assert stored_message_vector.vector.startswith("v1:backfill:")
+            assert stored_memory_vector.content_hash.startswith("v1:backfill:")
+            assert stored_memory_vector.vector.startswith("v1:backfill:")
+
+        async with encrypted_db.sessions() as session:
+            restored = await list_user_memories(
+                session, authenticated_telegram_user_id=1501
+            )
+            semantic = await search_memories_semantic(
+                session,
+                authenticated_telegram_user_id=1501,
+                query_vector=[0.0, 1.0],
+                model="backfill-test",
+            )
+        assert restored[0].event_summary == "Размышление о сложных чувствах."
+        assert semantic[0][0].memory_id == memory_id
+    finally:
+        await encrypted_db.close()
