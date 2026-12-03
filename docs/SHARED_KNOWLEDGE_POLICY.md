@@ -75,23 +75,20 @@ The exact schema may evolve, but ownership and retrieval boundaries are mandator
 
 ## Runtime pre-screening already present
 
-The Telegram message handler now checks both sides of a turn with
-`safe_for_shared_reflection` before calling the shared development engine.
-It conservatively excludes first-person user narratives, name introductions,
-contact details, dates/numeric identifiers, residence/workplace/occupation disclosures, sensitive health/financial/legal
-terms, and personal or third-party relationship anecdotes. It also scans the
-assistant reply for echoed identifiers or sensitive details. Ordinary assistant
-first-person phrasing is not itself treated as private user data.
+The Telegram handler checks both sides of a turn and requires explicit account
+opt-in before calling shared development. The pre-screen rejects contact details,
+credentials, dates and numeric identifiers, explicit identity introductions,
+locations/workplace disclosures, sensitive health/financial/legal content, and
+third-party anecdotes. It permits a first-person emotional experience for the
+shared reflection step only after the consent gate. This is a conservative
+heuristic, not a complete PII detector or anonymizer. Assistant replies are also
+checked for echoed private relationship details.
 
-This is a deliberately conservative first gate, not a complete anonymizer or
-sensitive-data classifier. First-person phrasing by itself is not disqualifying: a
-non-sensitive experience may inform a generalized character reflection, but the
-proposal validator must remove the story and retain only a VANTA-owned insight. A passing turn is only eligible for the existing
-VANTA reflection proposal; it is not automatically accepted into general
-platform knowledge. The LLM proposal validator and confidence threshold remain
-additional gates. Production shared-knowledge review still needs independent
-source verification and a human/privacy review path for uncertain candidates.
-
+The reflection prompt asks for a tentative, generalized human pattern and forbids
+carrying the source story into the proposal. Structured proposal validation and
+confidence thresholds remain separate gates. The LLM must not self-certify that
+its own abstraction is safe; production still needs stronger privacy classification
+and review for uncertain candidates.
 
 ## Emotional understanding and consented character learning
 
