@@ -25,23 +25,29 @@ them. Back up the keyring separately from the database.
 
 ## Current implementation boundary
 
-The AES-256-GCM `FieldCipher` primitive is implemented. The database session now
-accepts a configured cipher, and the conversation repository encrypts new message
-content before persistence. Message reads, archive search, reply recovery, memory
-source verification, and message-embedding retrieval decrypt through an
-owner-, conversation-, and unique-record-bound associated-data context. Legacy plaintext messages
-remain readable during the staged migration; they are not silently represented as
-already encrypted.
+The AES-256-GCM field cipher is wired into the conversation-message persistence
+boundary. With a configured keyring, new message writes are encrypted before
+SQL persistence; history, archive search, and message-embedding source reads
+decrypt only after owner-scoped queries. Associated data binds the ciphertext
+to the authenticated owner, conversation, unique message-row context, and role.
+Moving a ciphertext to a different owner, conversation, row, or role fails
+authentication. Legacy plaintext message rows remain readable during the staged
+migration window.
 
-The runtime accepts `APP_ENV`, `VANTA_ENCRYPTION_KEYS`, and
-`VANTA_ACTIVE_ENCRYPTION_KEY_ID`. In development, an absent keyring produces a
-warning and preserves the existing local workflow. Production startup is
-intentionally blocked until episodic memories, relationship profiles/episodes,
-memory-event evidence, derived embedding indexes, and a verified legacy-data
-backfill are complete. This prevents a partially encrypted installation from
-being mistaken for a secure production deployment.
+Configure the deployment with `APP_ENV`, `VANTA_ENCRYPTION_KEYS`, and
+`VANTA_ACTIVE_ENCRYPTION_KEY_ID`. Development can run without a keyring for
+local work, but those writes are plaintext and must not contain real user data.
+Production startup is deliberately blocked while any private store or derived
+index remains unencrypted.
 
-The current implementation does **not** yet encrypt every private table. Do not
-claim full private-data-at-rest encryption or deploy production until the remaining
-repositories and backfill are completed and tested. Encryption keys remain
-external to the database and must be backed up separately.
+Still outstanding before production:
+- episodic memory summaries, evidence, interpretations, and memory-event audit
+  text;
+- relationship summaries, boundaries, observations, and relationship episodes;
+- message and memory embedding vectors (and any derived cache containing them);
+- bounded, restartable backfill of existing plaintext records and a verified
+  restore/rollback drill;
+- key rotation tests against the actual repository layer.
+
+Do not claim private-data encryption is complete or deploy VANTA in production
+until every item above is implemented, tested, backfilled, and verified.
