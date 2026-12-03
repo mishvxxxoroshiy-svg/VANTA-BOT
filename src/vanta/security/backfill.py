@@ -1,4 +1,4 @@
-"""Bounded, idempotent encryption backfill for legacy conversation rows."""
+"""Bounded, idempotent encryption backfills for legacy private VANTA records."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
