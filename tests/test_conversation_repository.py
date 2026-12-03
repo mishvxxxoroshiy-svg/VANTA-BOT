@@ -3,7 +3,7 @@
 import pytest
 from sqlalchemy import select
 
-from vanta.infrastructure.database import MessageRecord, create_database
+from vanta.infrastructure.database import MessageRecord, UserRecord, create_database
 from vanta.infrastructure.repositories import (
     append_message,
     ensure_user,
@@ -613,5 +613,84 @@ async def test_legacy_message_backfill_is_bounded_idempotent_and_readable(tmp_pa
             "legacy private message 1",
             "legacy private message 2",
         ]
+    finally:
+        await encrypted_db.close()
+
+
+
+@pytest.mark.asyncio
+async def test_configured_cipher_encrypts_account_profile_metadata_at_rest(tmp_path):
+    from vanta.security.encryption import FieldCipher
+
+    cipher = FieldCipher(keys={"profile": b"p" * 32}, active_key_id="profile")
+    db = create_database(
+        f"sqlite+aiosqlite:///{tmp_path / 'encrypted-user-profile.db'}",
+        field_cipher=cipher,
+    )
+    await db.initialize()
+    try:
+        async with db.sessions() as session:
+            user = await ensure_user(
+                session, 5150, username="private_handle", first_name="Private Name"
+            )
+            assert user.username == "private_handle"
+            assert user.first_name == "Private Name"
+            await session.commit()
+
+        async with db.sessions() as session:
+            stored = await session.get(UserRecord, 5150)
+            assert stored is not None
+            assert stored.username.startswith("v1:profile:")
+            assert stored.first_name.startswith("v1:profile:")
+            assert "private_handle" not in stored.username
+            assert "Private Name" not in stored.first_name
+
+        async with db.sessions() as session:
+            restored = await ensure_user(session, 5150)
+            assert restored.username == "private_handle"
+            assert restored.first_name == "Private Name"
+            await session.commit()
+
+        async with db.sessions() as session:
+            stored_again = await session.get(UserRecord, 5150)
+            assert stored_again.username.startswith("v1:profile:")
+            assert stored_again.first_name.startswith("v1:profile:")
+    finally:
+        await db.close()
+
+
+@pytest.mark.asyncio
+async def test_legacy_user_profile_backfill_is_bounded_and_idempotent(tmp_path):
+    from vanta.security.backfill import encrypt_legacy_user_profiles_page
+    from vanta.security.encryption import FieldCipher
+
+    url = f"sqlite+aiosqlite:///{tmp_path / 'legacy-user-profile.db'}"
+    plain_db = create_database(url)
+    await plain_db.initialize()
+    async with plain_db.sessions() as session:
+        await ensure_user(
+            session, 6161, username="legacy_handle", first_name="Legacy Name"
+        )
+        await session.commit()
+    await plain_db.close()
+
+    cipher = FieldCipher(keys={"migration": b"m" * 32}, active_key_id="migration")
+    encrypted_db = create_database(url, field_cipher=cipher)
+    try:
+        await encrypted_db.initialize()
+        async with encrypted_db.sessions() as session:
+            changed, cursor, has_more = await encrypt_legacy_user_profiles_page(
+                session, batch_size=1
+            )
+            assert (changed, cursor, has_more) == (1, 6161, True)
+        async with encrypted_db.sessions() as session:
+            changed, cursor, has_more = await encrypt_legacy_user_profiles_page(
+                session, after_owner_id=6161, batch_size=1
+            )
+            assert (changed, cursor, has_more) == (0, 6161, False)
+        async with encrypted_db.sessions() as session:
+            stored = await session.get(UserRecord, 6161)
+            assert stored.username.startswith("v1:migration:")
+            assert stored.first_name.startswith("v1:migration:")
     finally:
         await encrypted_db.close()
