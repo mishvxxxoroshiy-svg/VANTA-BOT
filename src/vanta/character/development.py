@@ -138,7 +138,7 @@ def _proposal_echoes_source(
             return True
 
     # Numbers are never needed for a generalized emotional principle.
-    source_numbers = set(re.findall(r"\\d+", source))
+    source_numbers = set(re.findall(r"\d+", source))
     output_numbers = set(re.findall(r"\\d+", output))
     return bool(source_numbers & output_numbers)
 
