@@ -516,7 +516,10 @@ async def load_open_commitments(
         .order_by(EpisodicMemoryRecord.due_at.is_(None), EpisodicMemoryRecord.due_at)
         .limit(limit)
     )
-    return list(records.all())
+    return [
+        _decode_memory(session, record, authenticated_telegram_user_id)
+        for record in records.all()
+    ]
 
 
 async def update_memory_status(
@@ -556,6 +559,7 @@ async def update_memory_status(
     )
     if record is None:
         raise LookupError("Memory not found for this user.")
+    record = _decode_memory(session, record, authenticated_telegram_user_id)
 
     previous_status = record.status
     if previous_status == status.value:
@@ -563,16 +567,32 @@ async def update_memory_status(
 
     record.status = status.value
     record.updated_at = datetime.now(UTC)
+    event_id = str(uuid4())
     session.add(
         MemoryEventRecord(
+            event_id=event_id,
             memory_id=record.memory_id,
             telegram_user_id=authenticated_telegram_user_id,
             event_type="status_changed",
             previous_status=previous_status,
             new_status=status.value,
             actor=changed_by,
-            note=note,
-            evidence_text=evidence_text,
+            note=(
+                seal_private_text(
+                    session, note,
+                    context=f"memory_event:{authenticated_telegram_user_id}:{event_id}:note",
+                )
+                if note is not None
+                else None
+            ),
+            evidence_text=(
+                seal_private_text(
+                    session, evidence_text,
+                    context=f"memory_event:{authenticated_telegram_user_id}:{event_id}:evidence_text",
+                )
+                if evidence_text is not None
+                else None
+            ),
             source_message_id=source_message_id,
         )
     )
@@ -599,7 +619,10 @@ async def load_memory_events(
         .order_by(MemoryEventRecord.created_at, MemoryEventRecord.event_id)
         .limit(limit)
     )
-    return list(records.all())
+    return [
+        _decode_memory_event(session, record, authenticated_telegram_user_id)
+        for record in records.all()
+    ]
 
 
 async def mark_memory_recalled(
