@@ -40,16 +40,17 @@ queries. Legacy plaintext records remain readable during the staged migration.
 
 The runtime accepts `APP_ENV`, `VANTA_ENCRYPTION_KEYS`, and
 `VANTA_ACTIVE_ENCRYPTION_KEY_ID`. In development, an absent keyring produces a
-warning and preserves the existing local workflow. Production startup remains
-intentionally blocked because legacy backfills and derived embedding indexes
-(vector payloads and content hashes) are not yet fully encrypted and verified.
+warning and preserves the existing local workflow. New message and memory embedding vectors and their content digests are encrypted
+before persistence as JSON/text envelopes. Production startup remains intentionally
+blocked because legacy backfills and a verified restore/rollback drill are not yet
+complete; older plaintext indexes may still exist.
 This prevents a partially encrypted installation from being mistaken for a
 secure production deployment.
 
 The current implementation does **not** yet encrypt every private or derived
 store. Do not claim full private-data-at-rest encryption or deploy production
-until the remaining indexes, legacy backfills, and restore/rotation drills are
-completed and tested. Encryption keys remain external to the database.
+until all legacy messages, memories, relationships, and embedding indexes have
+been backfilled, and restore/rotation drills are completed and tested. Encryption keys remain external to the database.
 
 
 ## Legacy conversation backfill
@@ -65,4 +66,4 @@ The command encrypts only legacy message rows in bounded committed batches. It
 prints aggregate row counts only and never logs message content. Re-running it is
 idempotent: already-encrypted envelopes are skipped. This backfill covers the
 conversation message table only; it does not authorize production deployment
-while private memories, relationship records, and derived indexes remain pending.
+while legacy memories, relationship records, and embedding indexes remain pending.
