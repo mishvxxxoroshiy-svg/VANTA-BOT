@@ -69,8 +69,6 @@ def safe_for_shared_reflection(user_message: str, assistant_message: str) -> boo
         return False
     if _NAME_INTRODUCERS.search(user_text):
         return False
-    if _ASSISTANT_PRIVATE_ECHO.search(assistant_text):
-        return False
     if any(pattern.search(user_text) for pattern in _PERSONAL_CONTEXT_PATTERNS):
         return False
     combined = f"{user_text}\n{assistant_text}"
