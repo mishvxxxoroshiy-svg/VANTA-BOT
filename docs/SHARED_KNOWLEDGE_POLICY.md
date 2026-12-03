@@ -78,13 +78,15 @@ The exact schema may evolve, but ownership and retrieval boundaries are mandator
 The Telegram message handler now checks both sides of a turn with
 `safe_for_shared_reflection` before calling the shared development engine.
 It conservatively excludes first-person user narratives, name introductions,
-contact details, dates/numeric identifiers, sensitive health/financial/legal
+contact details, dates/numeric identifiers, residence/workplace/occupation disclosures, sensitive health/financial/legal
 terms, and personal or third-party relationship anecdotes. It also scans the
 assistant reply for echoed identifiers or sensitive details. Ordinary assistant
 first-person phrasing is not itself treated as private user data.
 
 This is a deliberately conservative first gate, not a complete anonymizer or
-sensitive-data classifier. A passing turn is only eligible for the existing
+sensitive-data classifier. First-person phrasing by itself is not disqualifying: a
+non-sensitive experience may inform a generalized character reflection, but the
+proposal validator must remove the story and retain only a VANTA-owned insight. A passing turn is only eligible for the existing
 VANTA reflection proposal; it is not automatically accepted into general
 platform knowledge. The LLM proposal validator and confidence threshold remain
 additional gates. Production shared-knowledge review still needs independent
