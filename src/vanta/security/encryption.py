@@ -9,8 +9,8 @@ import base64
 import json
 import re
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -57,7 +57,7 @@ class FieldCipher:
         try:
             raw = json.loads(keys_json)
             if not isinstance(raw, dict):
-                raise ValueError("Keyring must be an object.")
+                raise TypeError("Keyring must be an object.")
             decoded = {
                 str(key_id): base64.urlsafe_b64decode(value.encode("ascii"))
                 for key_id, value in raw.items()
