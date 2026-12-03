@@ -48,6 +48,19 @@ _PERSONAL_CONTEXT_PATTERNS = (
     ),
 )
 
+_LOCATION_DISCLOSURE = re.compile(
+    r"(?i)\\b(?:из|я из|from|based in|i live in|lives in|at|near|в городе|в районе)"
+    r"\\s+[А-ЯЁA-Z][\\w-]+"
+)
+
+_ASSISTANT_PRIVATE_ECHO = re.compile(
+    r"(?i)\\b(?:your wife|your husband|your girlfriend|your boyfriend|your child|"
+    r"your son|your daughter|your mother|your father|твоя девушка|твоя жена|"
+    r"твой муж|твой парень|твой ребёнок|твой ребенок|твоя семья|"
+    r"you live in|your partner lives in|ты живёшь в|ты живешь в|"
+    r"твоя девушка живёт в|твоя девушка живет в)\\s*(?:[А-ЯЁA-Z][\\w-]+)?\\b"
+)
+
 _NAME_INTRODUCERS = re.compile(
     r"(?i)\b(?:my name is|i am called|меня зовут|его зовут|её зовут|ее зовут|"
     r"познакомился с|познакомилась с|работаю в|живу в|живет в|живёт в|lives in|works at)"
@@ -66,7 +79,9 @@ def safe_for_shared_reflection(user_message: str, assistant_message: str) -> boo
     assistant_text = assistant_message.strip()
     if not user_text or not assistant_text:
         return False
-    if _NAME_INTRODUCERS.search(user_text):
+    if _NAME_INTRODUCERS.search(user_text) or _LOCATION_DISCLOSURE.search(user_text):
+        return False
+    if _ASSISTANT_PRIVATE_ECHO.search(assistant_text):
         return False
     if any(pattern.search(user_text) for pattern in _PERSONAL_CONTEXT_PATTERNS):
         return False
