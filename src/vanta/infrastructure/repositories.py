@@ -46,6 +46,10 @@ async def delete_user_data(
     return True
 
 
+def _user_profile_context(owner_id: int, field: str) -> str:
+    return f"user_profile:{owner_id}:{field}"
+
+
 async def ensure_user(
     session: AsyncSession,
     telegram_user_id: int,
@@ -53,21 +57,59 @@ async def ensure_user(
     username: str | None = None,
     first_name: str | None = None,
 ) -> UserRecord:
-    """Create or update the minimal Telegram user record."""
+    """Create/update account metadata encrypted at rest when a keyring is configured."""
     user = await session.get(UserRecord, telegram_user_id)
     if user is None:
         user = UserRecord(
             telegram_user_id=telegram_user_id,
-            username=username,
-            first_name=first_name,
+            username=(
+                seal_private_text(
+                    session, username,
+                    context=_user_profile_context(telegram_user_id, "username"),
+                ) if username is not None else None
+            ),
+            first_name=(
+                seal_private_text(
+                    session, first_name,
+                    context=_user_profile_context(telegram_user_id, "first_name"),
+                ) if first_name is not None else None
+            ),
         )
         session.add(user)
         await session.flush()
-    else:
+        # Keep plaintext available to this request without marking it for persistence.
         if username is not None:
-            user.username = username
+            set_committed_value(user, "username", username)
         if first_name is not None:
-            user.first_name = first_name
+            set_committed_value(user, "first_name", first_name)
+        return user
+
+    # Existing ciphertext is decoded only in memory. set_committed_value prevents
+    # SQLAlchemy from accidentally writing the plaintext back on a later flush.
+    for field in ("username", "first_name"):
+        stored = getattr(user, field)
+        if stored is not None:
+            plaintext = reveal_private_text(
+                session, stored,
+                context=_user_profile_context(telegram_user_id, field),
+            )
+            if plaintext != stored:
+                set_committed_value(user, field, plaintext)
+
+    if username is not None:
+        encrypted = seal_private_text(
+            session, username,
+            context=_user_profile_context(telegram_user_id, "username"),
+        )
+        setattr(user, "username", encrypted)
+        set_committed_value(user, "username", username)
+    if first_name is not None:
+        encrypted = seal_private_text(
+            session, first_name,
+            context=_user_profile_context(telegram_user_id, "first_name"),
+        )
+        setattr(user, "first_name", encrypted)
+        set_committed_value(user, "first_name", first_name)
     return user
 
 
