@@ -113,3 +113,15 @@ def test_everyday_emotional_language_is_eligible_for_generalization(story):
         story,
         "В таких ситуациях могут одновременно возникать несколько чувств.",
     )
+
+
+@pytest.mark.parametrize(
+    ("user", "assistant"),
+    [
+        ("Я встретил Анну и почувствовал растерянность.", "Это могло вызвать смешанные чувства."),
+        ("I met Anna and felt unsure how to respond.", "That sounds emotionally complicated."),
+        ("После разговора мне стало легче.", "Тебе помогла Анна лучше понять себя."),
+    ],
+)
+def test_personal_names_in_either_side_of_turn_are_excluded(user, assistant):
+    assert not safe_for_shared_reflection(user, assistant)
