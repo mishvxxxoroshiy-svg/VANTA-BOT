@@ -105,6 +105,7 @@ async def encrypt_legacy_memory_events_page(
 ) -> tuple[int, str, bool]:
     """Encrypt one keyset page of private memory lifecycle notes and evidence."""
     _require_cipher(session)
+    _validate_batch_size(batch_size)
     records = list((await session.scalars(
         select(MemoryEventRecord)
         .where(MemoryEventRecord.event_id > after_event_id)
@@ -137,6 +138,7 @@ async def encrypt_legacy_relationship_profiles_page(
 ) -> tuple[int, int, bool]:
     """Encrypt one keyset page of relationship profiles and their list fields."""
     _require_cipher(session)
+    _validate_batch_size(batch_size)
     records = list((await session.scalars(
         select(RelationshipProfileRecord)
         .where(RelationshipProfileRecord.telegram_user_id > after_owner_id)
@@ -177,6 +179,7 @@ async def encrypt_legacy_relationship_episodes_page(
 ) -> tuple[int, str, bool]:
     """Encrypt one keyset page of relationship episode text fields."""
     _require_cipher(session)
+    _validate_batch_size(batch_size)
     records = list((await session.scalars(
         select(RelationshipEpisodeRecord)
         .where(RelationshipEpisodeRecord.episode_id > after_episode_id)
@@ -212,6 +215,7 @@ async def encrypt_legacy_message_embeddings_page(
 ) -> tuple[int, int, bool]:
     """Encrypt one keyset page of message vectors and content digests."""
     _require_cipher(session)
+    _validate_batch_size(batch_size)
     records = list((await session.scalars(
         select(MessageEmbeddingRecord)
         .where(MessageEmbeddingRecord.message_id > after_message_id)
@@ -245,6 +249,7 @@ async def encrypt_legacy_memory_embeddings_page(
 ) -> tuple[int, str, bool]:
     """Encrypt one keyset page of memory vectors and content digests."""
     _require_cipher(session)
+    _validate_batch_size(batch_size)
     records = list((await session.scalars(
         select(MemoryEmbeddingRecord)
         .where(MemoryEmbeddingRecord.memory_id > after_memory_id)
