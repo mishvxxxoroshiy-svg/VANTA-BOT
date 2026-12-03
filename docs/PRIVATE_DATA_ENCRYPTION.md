@@ -29,7 +29,7 @@ The AES-256-GCM `FieldCipher` primitive is implemented. The database session now
 accepts a configured cipher, and the conversation repository encrypts new message
 content before persistence. Message reads, archive search, reply recovery, memory
 source verification, and message-embedding retrieval decrypt through an
-owner-and-conversation-bound associated-data context. Legacy plaintext messages
+owner-, conversation-, and unique-record-bound associated-data context. Legacy plaintext messages
 remain readable during the staged migration; they are not silently represented as
 already encrypted.
 
