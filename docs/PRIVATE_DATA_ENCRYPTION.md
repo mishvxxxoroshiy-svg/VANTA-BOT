@@ -62,8 +62,9 @@ configure the two VANTA keyring environment variables and run:
 vanta-encrypt-legacy-messages --backup-confirmed --batch-size 250
 ```
 
-The command encrypts only legacy message rows in bounded committed batches. It
-prints aggregate row counts only and never logs message content. Re-running it is
-idempotent: already-encrypted envelopes are skipped. This backfill covers the
-conversation message table only; it does not authorize production deployment
-while legacy memories, relationship records, and embedding indexes remain pending.
+The command encrypts legacy messages, episodic memories and lifecycle evidence,
+relationship profiles and episodes, and message/memory embedding vectors and
+digests in bounded committed pages. It prints aggregate row counts only and never
+logs private content. Re-running it is idempotent: already-encrypted envelopes
+are skipped. Create and verify backups before running it; production remains
+blocked until a full audit and restore/rollback drill succeeds.
