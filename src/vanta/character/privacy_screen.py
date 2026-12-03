@@ -51,7 +51,9 @@ _LOCATION_DISCLOSURE = re.compile(
 )
 _NAME_INTRODUCERS = re.compile(
     r"(?i)\b(?:my name is|i am called|меня зовут|его зовут|её зовут|ее зовут|"
-    r"познакомился с|познакомилась с|работаю в|живу в|живет в|живёт в|lives in|works at)"
+    r"познакомился с|познакомилась с|встретил|встретила|увидел|увидела|"
+    r"говорил с|говорила с|met|spoke to|talked to|работаю в|живу в|живет в|"
+    r"живёт в|lives in|works at)"
     r"\s+[А-ЯЁA-Z][\w-]+"
 )
 
