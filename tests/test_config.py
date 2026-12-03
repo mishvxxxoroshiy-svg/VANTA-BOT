@@ -58,7 +58,7 @@ def test_private_encryption_keyring_settings_are_loaded_as_secrets():
         telegram_bot_token="test-token",
         vanta_encryption_keys='{"key-1":"eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg="}',
         vanta_active_encryption_key_id="key-1",
-        environment="production",
+        app_environment="production",
     )
     assert settings.vanta_encryption_keys is not None
     assert settings.vanta_encryption_keys.get_secret_value().startswith('{"key-1"')
