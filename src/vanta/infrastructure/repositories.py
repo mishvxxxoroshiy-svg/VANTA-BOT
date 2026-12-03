@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from vanta.character.state import CharacterState
 from vanta.infrastructure.database import (
@@ -23,7 +24,12 @@ from vanta.relationships.models import (
     RelationshipProfile,
     RelationshipSignal,
 )
-from vanta.security.private_fields import message_ciphertext, reveal_message
+from vanta.security.private_fields import (
+    message_ciphertext,
+    reveal_message,
+    reveal_private_text,
+    seal_private_text,
+)
 
 
 async def delete_user_data(
@@ -300,6 +306,36 @@ async def search_user_messages(
             if len(matches) >= limit:
                 break
     return list(reversed(matches))
+
+
+def _relationship_context(owner_id: int, record_id: str, field: str) -> str:
+    return f"relationship:{owner_id}:{record_id}:{field}"
+
+
+def _encode_relationship_list(
+    session: AsyncSession, *, owner_id: int, record_id: str, field: str, values: list[str]
+) -> list[str]:
+    return [
+        seal_private_text(
+            session,
+            value,
+            context=_relationship_context(owner_id, record_id, f"{field}:{index}"),
+        )
+        for index, value in enumerate(values)
+    ]
+
+
+def _decode_relationship_list(
+    session: AsyncSession, *, owner_id: int, record_id: str, field: str, values: list[str]
+) -> list[str]:
+    return [
+        reveal_private_text(
+            session,
+            value,
+            context=_relationship_context(owner_id, record_id, f"{field}:{index}"),
+        )
+        for index, value in enumerate(values or [])
+    ]
 
 
 async def load_relationship_profile(
